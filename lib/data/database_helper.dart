@@ -53,7 +53,6 @@ class DatabaseHelper {
       CREATE TABLE orders (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         receipt_number TEXT NOT NULL UNIQUE,
-        customer_preset_id INTEGER REFERENCES customer_presets(id) ON DELETE SET NULL,
         customer_name TEXT NOT NULL,
         customer_address TEXT,
         total_amount INTEGER NOT NULL,
@@ -67,7 +66,6 @@ class DatabaseHelper {
       CREATE TABLE order_items (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
-        item_preset_id INTEGER REFERENCES item_presets(id) ON DELETE SET NULL,
         item_name TEXT NOT NULL,
         is_custom INTEGER NOT NULL DEFAULT 0,
         quantity INTEGER,
