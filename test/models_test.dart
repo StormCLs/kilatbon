@@ -11,7 +11,6 @@ void main() {
       final preset = CustomerPreset(
         id: 1,
         name: 'Ibu Sari',
-        phone: '08123456789',
         isFavorite: true,
         createdAt: created,
       );
@@ -19,7 +18,6 @@ void main() {
       final restored = CustomerPreset.fromMap(preset.toMap());
       expect(restored.id, 1);
       expect(restored.name, 'Ibu Sari');
-      expect(restored.phone, '08123456789');
       expect(restored.isFavorite, isTrue);
       expect(restored.createdAt, created);
     });

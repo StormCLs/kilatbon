@@ -1,14 +1,14 @@
 class CustomerPreset {
   final int? id;
   final String name;
-  final String? phone;
+  final String? address;
   final bool isFavorite;
   final DateTime createdAt;
 
   CustomerPreset({
     this.id,
     required this.name,
-    this.phone,
+    this.address,
     this.isFavorite = false,
     DateTime? createdAt,
   }) : createdAt = createdAt ?? DateTime.now();
@@ -16,14 +16,14 @@ class CustomerPreset {
   CustomerPreset copyWith({
     int? id,
     String? name,
-    String? phone,
+    String? address,
     bool? isFavorite,
     DateTime? createdAt,
   }) {
     return CustomerPreset(
       id: id ?? this.id,
       name: name ?? this.name,
-      phone: phone ?? this.phone,
+      address: address ?? this.address,
       isFavorite: isFavorite ?? this.isFavorite,
       createdAt: createdAt ?? this.createdAt,
     );
@@ -33,7 +33,7 @@ class CustomerPreset {
     return {
       'id': id,
       'name': name,
-      'phone': phone,
+      'address': address,
       'is_favorite': isFavorite ? 1 : 0,
       'created_at': createdAt.millisecondsSinceEpoch,
     };
@@ -43,7 +43,7 @@ class CustomerPreset {
     return CustomerPreset(
       id: map['id'] as int?,
       name: map['name'] as String,
-      phone: map['phone'] as String?,
+      address: map['address'] as String?,
       isFavorite: (map['is_favorite'] as int) == 1,
       createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
     );

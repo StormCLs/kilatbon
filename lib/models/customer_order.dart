@@ -4,6 +4,7 @@ class CustomerOrder {
   final int? id;
   final String receiptNumber;
   final String customerName;
+  final String? customerAddress;
   final int totalAmount;
   final bool isPaid;
   final DateTime createdAt;
@@ -14,6 +15,7 @@ class CustomerOrder {
     this.id,
     required this.receiptNumber,
     required this.customerName,
+    this.customerAddress,
     required this.totalAmount,
     this.isPaid = false,
     DateTime? createdAt,
@@ -30,6 +32,7 @@ class CustomerOrder {
     int? id,
     String? receiptNumber,
     String? customerName,
+    String? customerAddress,
     int? totalAmount,
     bool? isPaid,
     DateTime? createdAt,
@@ -40,6 +43,7 @@ class CustomerOrder {
       id: id ?? this.id,
       receiptNumber: receiptNumber ?? this.receiptNumber,
       customerName: customerName ?? this.customerName,
+      customerAddress: customerAddress ?? this.customerAddress,
       totalAmount: totalAmount ?? this.totalAmount,
       isPaid: isPaid ?? this.isPaid,
       createdAt: createdAt ?? this.createdAt,
@@ -53,6 +57,7 @@ class CustomerOrder {
       'id': id,
       'receipt_number': receiptNumber,
       'customer_name': customerName,
+      'customer_address': customerAddress,
       'total_amount': totalAmount,
       'is_paid': isPaid ? 1 : 0,
       'created_at': createdAt.millisecondsSinceEpoch,
@@ -69,6 +74,7 @@ class CustomerOrder {
       id: map['id'] as int?,
       receiptNumber: map['receipt_number'] as String,
       customerName: map['customer_name'] as String,
+      customerAddress: map['customer_address'] as String?,
       totalAmount: map['total_amount'] as int,
       isPaid: (map['is_paid'] as int) == 1,
       createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
