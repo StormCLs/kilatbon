@@ -34,7 +34,7 @@ class DatabaseHelper {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL,
         address TEXT,
-        is_favorite INTEGER NOT NULL DEFAULT 0,
+        is_favorite INTEGER NOT NULL DEFAULT 0, /* 0 = not favorite, 1 = favorite */
         created_at INTEGER NOT NULL
       )
     ''');
@@ -44,7 +44,7 @@ class DatabaseHelper {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL,
         default_price INTEGER NOT NULL,
-        is_favorite INTEGER NOT NULL DEFAULT 0,
+        is_favorite INTEGER NOT NULL DEFAULT 0, /* 0 = not favorite, 1 = favorite */
         created_at INTEGER NOT NULL
       )
     ''');
@@ -56,7 +56,8 @@ class DatabaseHelper {
         customer_name TEXT NOT NULL,
         customer_address TEXT,
         total_amount INTEGER NOT NULL,
-        is_paid INTEGER NOT NULL DEFAULT 0,
+        is_paid INTEGER NOT NULL DEFAULT 0, /* 0 = not paid, 1 = paid */
+        is_exported INTEGER NOT NULL DEFAULT 0, /* 0 = not exported, 1 = exported */
         created_at INTEGER NOT NULL,
         paid_at INTEGER
       )
@@ -67,7 +68,7 @@ class DatabaseHelper {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
         item_name TEXT NOT NULL,
-        is_custom INTEGER NOT NULL DEFAULT 0,
+        is_custom INTEGER NOT NULL DEFAULT 0, /* 0 = not custom, 1 = custom */
         quantity INTEGER,
         unit_price INTEGER,
         custom_qty TEXT,

@@ -1,4 +1,5 @@
 import 'package:kilatbon/models/customer_order.dart';
+import 'package:kilatbon/models/order_item.dart';
 import 'database_helper.dart';
 
 class OrderRepository {
@@ -32,12 +33,17 @@ class OrderRepository {
   }
 
   Future<int> updateOrder(CustomerOrder order) async {
+    if (order.id == null) {
+        throw ArgumentError('order.id tidak boleh null saat updateOrder');
+    }
+
     final db = await _dbHelper.database;
 
     return await db.transaction((txn) async {
+      final Map<String, Object?> orderValues = Map<String, Object?>.from(order.toMap())..['is_exported'] = 0;
       final int updatedRows = await txn.update(
         'orders',
-        order.toMap(),
+        orderValues,
         where: 'id = ?',
         whereArgs: [order.id],
       );
@@ -61,5 +67,83 @@ class OrderRepository {
 
       return updatedRows;
     });
+  }
+
+  Future<List<CustomerOrder>> getOrdersByDateOrNotPaid() async {
+    final db = await _dbHelper.database;
+    final now = DateTime.now();
+
+    final today = DateTime(now.year, now.month, now.day);
+    final int todayMs = today.millisecondsSinceEpoch;
+
+    final nextDay = DateTime(now.year, now.month, now.day + 1);
+    final int nextDayMs = nextDay.millisecondsSinceEpoch;
+
+    final List<Map<String, dynamic>> orderMaps = await db.query(
+      'orders',
+      where: '(created_at >= ? AND created_at < ?) OR is_paid = ?',
+      whereArgs: [todayMs, nextDayMs, 0],
+      orderBy: 'created_at DESC',
+    );
+
+    return orderMaps.map(CustomerOrder.fromMap).toList();
+  }
+
+  Future<void> markOrderAsExported(int orderId) async {
+    final db = await _dbHelper.database;
+
+    await db.update(
+      'orders',
+      {'is_exported': 1},
+      where: 'id = ?',
+      whereArgs: [orderId],
+    );
+  }
+
+  Future<void> setOrderPaidStatus(
+    int orderId,
+    bool isPaid, {
+    DateTime? paidAt,
+  }) async {
+    final db = await _dbHelper.database;
+
+    await db.update(
+      'orders',
+      {
+        'is_paid': isPaid ? 1 : 0,
+        'paid_at': isPaid
+            ? (paidAt ?? DateTime.now()).millisecondsSinceEpoch
+            : null,
+      },
+      where: 'id = ?',
+      whereArgs: [orderId],
+    );
+  }
+
+  Future<CustomerOrder?> getOrderById(int orderId) async {
+    final db = await _dbHelper.database;
+
+    final List<Map<String, dynamic>> orderMaps = await db.query(
+      'orders',
+      where: 'id = ?',
+      whereArgs: [orderId],
+      limit: 1,
+    );
+
+    if (orderMaps.isEmpty) {
+      return null;
+    }
+
+    final List<Map<String, dynamic>> itemMaps = await db.query(
+      'order_items',
+      where: 'order_id = ?',
+      whereArgs: [orderId],
+      orderBy: 'id ASC',
+    );
+
+    final List<OrderItem> items =
+        itemMaps.map((itemMap) => OrderItem.fromMap(itemMap)).toList();
+
+    return CustomerOrder.fromMap(orderMaps.first, items: items);
   }
 }

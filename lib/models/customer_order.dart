@@ -7,6 +7,7 @@ class CustomerOrder {
   final String? customerAddress;
   final int totalAmount;
   final bool isPaid;
+  final bool isExported;
   final DateTime createdAt;
   final DateTime? paidAt;
   final List<OrderItem> items;
@@ -18,6 +19,7 @@ class CustomerOrder {
     this.customerAddress,
     required this.totalAmount,
     this.isPaid = false,
+    this.isExported = false,
     DateTime? createdAt,
     this.paidAt,
     this.items = const [],
@@ -35,6 +37,7 @@ class CustomerOrder {
     String? customerAddress,
     int? totalAmount,
     bool? isPaid,
+    bool? isExported,
     DateTime? createdAt,
     DateTime? paidAt,
     List<OrderItem>? items,
@@ -46,6 +49,7 @@ class CustomerOrder {
       customerAddress: customerAddress ?? this.customerAddress,
       totalAmount: totalAmount ?? this.totalAmount,
       isPaid: isPaid ?? this.isPaid,
+      isExported: isExported ?? this.isExported,
       createdAt: createdAt ?? this.createdAt,
       paidAt: paidAt ?? this.paidAt,
       items: items ?? this.items,
@@ -60,6 +64,7 @@ class CustomerOrder {
       'customer_address': customerAddress,
       'total_amount': totalAmount,
       'is_paid': isPaid ? 1 : 0,
+      'is_exported': isExported ? 1 : 0,
       'created_at': createdAt.millisecondsSinceEpoch,
       'paid_at': paidAt?.millisecondsSinceEpoch,
     };
@@ -77,6 +82,7 @@ class CustomerOrder {
       customerAddress: map['customer_address'] as String?,
       totalAmount: map['total_amount'] as int,
       isPaid: (map['is_paid'] as int) == 1,
+      isExported: (map['is_exported'] as int) == 1,
       createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
       paidAt: paidAtMillis != null
           ? DateTime.fromMillisecondsSinceEpoch(paidAtMillis)

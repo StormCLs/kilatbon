@@ -19,7 +19,10 @@ class PresetRepository {
 
   Future<List<CustomerPreset>> getAllCustomerPresets() async {
     final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query('customer_presets');
+    final List<Map<String, dynamic>> maps = await db.query(
+      'customer_presets',
+      orderBy: 'is_favorite DESC, name COLLATE NOCASE ASC',
+      );
 
     return List.generate(maps.length, (i) {
       return CustomerPreset.fromMap(maps[i]);
@@ -28,7 +31,10 @@ class PresetRepository {
 
   Future<List<ItemPreset>> getAllItemPresets() async {
     final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query('item_presets');
+    final List<Map<String, dynamic>> maps = await db.query(
+      'item_presets',
+      orderBy: 'is_favorite DESC, name COLLATE NOCASE ASC',
+    );
 
     return List.generate(maps.length, (i) {
       return ItemPreset.fromMap(maps[i]);

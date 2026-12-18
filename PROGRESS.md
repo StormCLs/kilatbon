@@ -28,3 +28,13 @@
 - [ ] **Langkah 4**: Buat helper format Rupiah & tanggal di `lib/utils/`.
 - [ ] **Langkah 5**: Bangun UI minimalis fungsional (`lib/screens/`, `lib/widgets/`) untuk input hibrida, daftar pesanan, toggle Lunas/Belum Lunas, dan kelola preset.
 - [ ] **Langkah 6**: Ekspor struk ke gambar PNG & uji di perangkat Android fisik via ADB.
+
+## Changes & Reason
+- **2026-12-17 — Skema DB diselaraskan dengan keputusan FK minimal**: hapus `customer_preset_id`/`item_preset_id` dari tabel transaksi; pertahankan hanya `order_items.order_id -> orders.id` (`ON DELETE CASCADE`). Alasan: `orders`/`order_items` adalah snapshot, preset hanya sumber input/autocomplete.
+- **2026-12-17 — Repository dasar dibuat (`PresetRepository`, `OrderRepository`)**: CRUD preset + insert/update/delete order dengan transaksi untuk operasi multi-tabel. `deleteOrder` disederhanakan (1 query) karena cascade sudah menangani `order_items`. Saat insert, `id` dihapus dari map agar SQLite yang menghasilkan id.
+- **2026-12-18 — Tambah field `is_exported` (`is_printed`) pada `orders`/`CustomerOrder`**: menandai struk sudah diekspor/dikirim ke pemesan. Default `false` (`0`). Ditambahkan di schema, model (`toMap`/`fromMap`/`copyWith`), dan repo (`markOrderAsExported`).
+- **2026-12-18 — `getOrdersByDateOrNotPaid()` untuk daftar pesanan saja**: query hanya tabel `orders` (pesanan hari ini atau belum lunas) tanpa memuat `order_items`, karena dipakai untuk tampilan list. Method untuk memuat order + items (detail/edit/sunting pesanan) belum dibuat.
+- **2026-12-18 — `updateOrder()` saat ini mereset `is_exported` ke `0`**: setelah pesanan diedit, status ekspor di-reset agar struk dianggap perlu diekspor ulang. Perlu dipastikan ini memang perilaku yang diinginkan.
+
+## Catatan Teknis
+- Karena `DatabaseHelper` masih `version: 1` dan belum ada migrasi, perubahan skema saat development membutuhkan uninstall/clear data app sebelum uji di Android.
