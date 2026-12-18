@@ -110,6 +110,7 @@ void main() {
       final order = CustomerOrder(
         receiptNumber: 'KB-20261217-001',
         customerName: 'Pak Budi',
+        customerAddress: 'Jl. Mawar No. 5',
         totalAmount: 11000,
         isPaid: false,
         items: items,
@@ -121,6 +122,7 @@ void main() {
       final restored = CustomerOrder.fromMap(order.toMap(), items: items);
       expect(restored.receiptNumber, 'KB-20261217-001');
       expect(restored.customerName, 'Pak Budi');
+      expect(restored.customerAddress, 'Jl. Mawar No. 5');
       expect(restored.totalAmount, 11000);
       expect(restored.isPaid, isFalse);
       expect(restored.items.length, 2);
