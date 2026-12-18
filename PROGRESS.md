@@ -1,8 +1,8 @@
 # PROGRESS.md — KilatBon MVP
 
 ## Status Saat Ini
-- **Fase aktif**: Langkah 2 & 2b selesai -> Langkah 3 (`DatabaseHelper` & Repository) sedang dimulai.
-- **Verifikasi terakhir (17 Des 2026)**: `flutter analyze` bersih (`No issues found!`), `flutter test` lulus (7/7).
+- **Fase aktif**: Langkah 1–3 selesai -> Langkah 4 (helper Rupiah & tanggal di `lib/utils/`) berikutnya.
+- **Verifikasi terakhir (18 Des 2026)**: `flutter analyze` bersih (`No issues found!`), `flutter test` lulus (19/19; `test/database_test.dart` 12/12).
 
 ## Keputusan Desain yang Sudah Disepakati
 1. **Database**: SQLite (`sqflite` + `path`; `sqflite_common_ffi` di `dev_dependencies` untuk unit test).
@@ -24,7 +24,7 @@
 - [x] **Langkah 1**: Setup `pubspec.yaml` (`sqflite`, `path`, `sqflite_common_ffi`) & lengkapi `AGENTS.md`.
 - [x] **Langkah 2**: Buat 4 model di `lib/models/` + unit test di `test/models_test.dart`.
 - [x] **Langkah 2b**: Finalisasi field `address` (hapus `phone`) dan salin ke `CustomerOrder.customerAddress`.
-- [ ] **Langkah 3**: Buat `DatabaseHelper` & repository (`PresetRepository`, `OrderRepository`) di `lib/data/` + `test/database_test.dart`.
+- [x] **Langkah 3**: Buat `DatabaseHelper` & repository (`PresetRepository`, `OrderRepository`) di `lib/data/` + `test/database_test.dart`.
 - [ ] **Langkah 4**: Buat helper format Rupiah & tanggal di `lib/utils/`.
 - [ ] **Langkah 5**: Bangun UI minimalis fungsional (`lib/screens/`, `lib/widgets/`) untuk input hibrida, daftar pesanan, toggle Lunas/Belum Lunas, dan kelola preset.
 - [ ] **Langkah 6**: Ekspor struk ke gambar PNG & uji di perangkat Android fisik via ADB.
@@ -33,8 +33,9 @@
 - **2026-12-17 — Skema DB diselaraskan dengan keputusan FK minimal**: hapus `customer_preset_id`/`item_preset_id` dari tabel transaksi; pertahankan hanya `order_items.order_id -> orders.id` (`ON DELETE CASCADE`). Alasan: `orders`/`order_items` adalah snapshot, preset hanya sumber input/autocomplete.
 - **2026-12-17 — Repository dasar dibuat (`PresetRepository`, `OrderRepository`)**: CRUD preset + insert/update/delete order dengan transaksi untuk operasi multi-tabel. `deleteOrder` disederhanakan (1 query) karena cascade sudah menangani `order_items`. Saat insert, `id` dihapus dari map agar SQLite yang menghasilkan id.
 - **2026-12-18 — Tambah field `is_exported` (`is_printed`) pada `orders`/`CustomerOrder`**: menandai struk sudah diekspor/dikirim ke pemesan. Default `false` (`0`). Ditambahkan di schema, model (`toMap`/`fromMap`/`copyWith`), dan repo (`markOrderAsExported`).
-- **2026-12-18 — `getOrdersByDateOrNotPaid()` untuk daftar pesanan saja**: query hanya tabel `orders` (pesanan hari ini atau belum lunas) tanpa memuat `order_items`, karena dipakai untuk tampilan list. Method untuk memuat order + items (detail/edit/sunting pesanan) belum dibuat.
-- **2026-12-18 — `updateOrder()` saat ini mereset `is_exported` ke `0`**: setelah pesanan diedit, status ekspor di-reset agar struk dianggap perlu diekspor ulang. Perlu dipastikan ini memang perilaku yang diinginkan.
+- **2026-12-18 — `getOrdersByDateOrNotPaid()` untuk daftar pesanan saja**: query hanya tabel `orders` (pesanan hari ini atau belum lunas) tanpa memuat `order_items`, karena dipakai untuk tampilan list. Untuk detail/edit pesanan, `getOrderById()` memuat `order_items` lalu menggabungkannya via `CustomerOrder.fromMap(..., items: ...)`.
+- **2026-12-18 — `updateOrder()` mereset `is_exported` ke `0`**: setelah pesanan diedit, struk dianggap perlu diekspor ulang. Perilaku ini sudah diuji di `test/database_test.dart`.
+- **2026-12-18 — `test/database_test.dart` selesai**: 12 test unik memakai `sqflite_common_ffi` untuk CRUD preset, insert order + banyak item, cascade delete, export/paid status, `updateOrder`, filter list, dan delete preset. Duplikat test dibuang agar tiap kasus unik.
 
 ## Catatan Teknis
 - Karena `DatabaseHelper` masih `version: 1` dan belum ada migrasi, perubahan skema saat development membutuhkan uninstall/clear data app sebelum uji di Android.
