@@ -25,7 +25,7 @@
 - [x] **Langkah 2**: Buat 4 model di `lib/models/` + unit test di `test/models_test.dart`.
 - [x] **Langkah 2b**: Finalisasi field `address` (hapus `phone`) dan salin ke `CustomerOrder.customerAddress`.
 - [x] **Langkah 3**: Buat `DatabaseHelper` & repository (`PresetRepository`, `OrderRepository`) di `lib/data/` + `test/database_test.dart`.
-- [ ] **Langkah 4**: Buat helper format Rupiah & tanggal di `lib/utils/`.
+- [x] **Langkah 4**: Buat helper format Rupiah & tanggal di `lib/utils/`.
 - [ ] **Langkah 5**: Bangun UI minimalis fungsional (`lib/screens/`, `lib/widgets/`) untuk input hibrida, daftar pesanan, toggle Lunas/Belum Lunas, dan kelola preset.
 - [ ] **Langkah 6**: Ekspor struk ke gambar PNG & uji di perangkat Android fisik via ADB.
 
