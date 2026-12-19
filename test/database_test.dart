@@ -62,25 +62,29 @@ void main() {
   });
 
   test('insertOrder menyimpan order dan semua item', () async {
-    final CustomerOrder order = CustomerOrder(
+    final items = [
+      OrderItem.perUnit(
+        itemName: 'Indomie Goreng',
+        quantity: 2,
+        unitPrice: 3500,
+      ),
+      OrderItem.custom(
+        itemName: 'Es Teh Manis',
+        customQty: '1 gelas',
+        totalPrice: 4000,
+      ),
+    ];
+
+    final draftOrder = CustomerOrder(
       receiptNumber: 'KB-20261217-001',
       customerName: 'Pak Budi',
       customerAddress: 'Jl. Mawar No. 5',
-      totalAmount: 11000,
+      totalAmount: 0,
       isPaid: false,
-      items: [
-        OrderItem.perUnit(
-          itemName: 'Indomie Goreng',
-          quantity: 2,
-          unitPrice: 3500,
-        ),
-        OrderItem.custom(
-          itemName: 'Es Teh Manis',
-          customQty: '1 gelas',
-          totalPrice: 4000,
-        ),
-      ],
+      items: items,
     );
+
+    final order = draftOrder.copyWith(totalAmount: draftOrder.calculatedTotal);
 
     final orderId = await orderRepo.insertOrder(order);
     final saved = await orderRepo.getOrderById(orderId);
@@ -90,8 +94,9 @@ void main() {
     expect(saved.customerAddress, 'Jl. Mawar No. 5');
     expect(saved.isExported, isFalse);
     expect(saved.items.length, 2);
+    expect(saved.totalAmount, order.calculatedTotal);
     expect(saved.calculatedTotal, 11000);
-  });
+});
 
   test('deleteOrder menghapus order dan semua item terkait', () async {
     final int orderId = await orderRepo.insertOrder(
@@ -106,6 +111,11 @@ void main() {
             itemName: 'Indomie Goreng',
             quantity: 2,
             unitPrice: 3500,
+          ),
+          OrderItem.custom(
+            itemName: 'Es Teh Manis',
+            customQty: '1 gelas',
+            totalPrice: 4000,
           ),
         ],
       )
