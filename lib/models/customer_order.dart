@@ -1,3 +1,5 @@
+import 'package:kilatbon/models/customer_preset.dart';
+
 import 'order_item.dart';
 
 class CustomerOrder {
@@ -88,6 +90,19 @@ class CustomerOrder {
           ? DateTime.fromMillisecondsSinceEpoch(paidAtMillis)
           : null,
       items: items,
+    );
+  }
+
+  factory CustomerOrder.fromPreset(CustomerPreset customerPreset) {
+    return CustomerOrder(
+      receiptNumber: '',
+      customerName: customerPreset.name,
+      customerAddress: customerPreset.address,
+      totalAmount: 0,
+      isPaid: false,
+      isExported: false,
+      createdAt: DateTime.now(),
+      items: [],
     );
   }
 }

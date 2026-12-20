@@ -9,7 +9,19 @@ class OrderRepository {
     final db = await _dbHelper.database;
 
     return await db.transaction((txn) async {
-      int orderId = await txn.insert('orders', order.toMap());
+      final orderMap = Map<String, Object?>.from(order.toMap())
+      ..remove('id')
+      ..['receipt_number'] = '${order.receiptNumber}TEMP-${DateTime.now().microsecondsSinceEpoch}';
+
+      int orderId = await txn.insert('orders', orderMap);
+      String suffix = orderId.toString().padLeft(4,'0');
+
+      await txn.update(
+        'orders', 
+        {'receipt_number': '${order.receiptNumber}$suffix'},
+        where: 'id = ?',
+        whereArgs: [orderId]
+      );
 
       for (final item in order.items) {
         final Map<String, dynamic> itemMap = item.toMap();

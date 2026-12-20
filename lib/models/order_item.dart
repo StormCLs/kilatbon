@@ -1,3 +1,5 @@
+import 'package:kilatbon/models/item_preset.dart';
+
 class OrderItem {
   final int? id;
   final int? orderId;
@@ -109,6 +111,14 @@ class OrderItem {
       quantity: map['quantity'] as int,
       unitPrice: map['unit_price'] as int,
       totalPrice: map['total_price'] as int,
+    );
+  }
+
+  factory OrderItem.fromPreset(ItemPreset preset) {
+    return OrderItem.perUnit(
+      itemName: preset.name,
+      quantity: 1,
+      unitPrice: preset.defaultPrice,
     );
   }
 }
