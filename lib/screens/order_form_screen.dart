@@ -23,6 +23,45 @@ class _OrderFormScreenState extends State<OrderFormScreen> {
   final CustomerFormDraft _customerFormDraft = CustomerFormDraft();
   final List<CustomItemDraft> _customItemDraft = [];
   final List<UnitItemDraft> _unitItemDraft = [];
+  final ScrollController _scrollController = ScrollController();
+  final GlobalKey _section1Key = GlobalKey();
+  final GlobalKey _section2Key = GlobalKey();
+  final GlobalKey _bottomKey = GlobalKey();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _scrollToKey(GlobalKey targetKey) async {
+    if (targetKey.currentContext != null) {
+      await Scrollable.ensureVisible(
+        targetKey.currentContext!,
+        duration: const Duration(milliseconds: 400),
+        curve: Curves.easeInOut,
+        alignment: 0.2,
+      );
+      return;
+    }
+
+    if (_scrollController.hasClients) {
+      await _scrollController.animateTo(
+        _scrollController.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+
+      if (targetKey.currentContext != null && mounted) {
+        await Scrollable.ensureVisible(
+          targetKey.currentContext!,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeInOut,
+          alignment: 0.2,
+        );
+      }
+    }
+  }
 
   bool get _hasValidCustomItems {
     return _customItemDraft.any((item) => item.isValidItem);
@@ -34,11 +73,13 @@ class _OrderFormScreenState extends State<OrderFormScreen> {
   }
 
   bool get _isReady {
-    final customItemsOk = _customItemDraft.every(
-      (item) => !item.hasAnyInput || item.isValidItem,
+    final allCustomItemsValid = _customItemDraft.every(
+      (item) => item.nameController.text.trim().isEmpty || item.isValidItem,
     );
 
-    return _hasAnyItem && customItemsOk;
+    final hasCustomer = _customerFormDraft.hasAnyInput;
+
+    return hasCustomer && _hasAnyItem && allCustomItemsValid;
   }
 
   @override
@@ -81,11 +122,55 @@ class _OrderFormScreenState extends State<OrderFormScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Form Order (Preview Sliver)')),
+      floatingActionButton: FloatingActionButton(
+        onPressed: null, // Dikosongkan karena klik ditangani oleh PopupMenuButton di dalamnya
+        tooltip: 'Lompat ke bagian',
+        child: PopupMenuButton<GlobalKey>(
+          icon: const Icon(Icons.unfold_more), // Ikon navigasi atas-bawah
+          offset: const Offset(0, -160), // Mengatur posisi menu agar muncul rapi di atas FAB
+          onSelected: (GlobalKey selectedKey) {
+            _scrollToKey(selectedKey);
+          },
+          itemBuilder: (BuildContext context) => [
+            PopupMenuItem<GlobalKey>(
+              value: _section1Key,
+              child: const Row(
+                children: [
+                  Icon(Icons.playlist_add, size: 20),
+                  SizedBox(width: 8),
+                  Text('Tombol List 1'),
+                ],
+              ),
+            ),
+            PopupMenuItem<GlobalKey>(
+              value: _section2Key,
+              child: const Row(
+                children: [
+                  Icon(Icons.playlist_add, size: 20),
+                  SizedBox(width: 8),
+                  Text('Tombol List 2'),
+                ],
+              ),
+            ),
+            PopupMenuItem<GlobalKey>(
+              value: _bottomKey,
+              child: const Row(
+                children: [
+                  Icon(Icons.vertical_align_bottom, size: 20),
+                  SizedBox(width: 8),
+                  Text('Paling Bawah'),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: ListenableBuilder(
             listenable: Listenable.merge([
+              _customerFormDraft.listenable, // Tambahkan baris ini
               for (final item in _customItemDraft) item.listenable,
             ]),
             builder: (context, _) {
@@ -115,12 +200,14 @@ class _OrderFormScreenState extends State<OrderFormScreen> {
         ),
       ),
       body: CustomScrollView(
+        controller: _scrollController,
         slivers: [
           SliverPersistentHeader(
             pinned: true,
             delegate: CustomerHeaderDelegate(_customerFormDraft),
           ),
           SliverToBoxAdapter(
+            key: _section1Key,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
               child: LayoutBuilder(
@@ -177,7 +264,8 @@ class _OrderFormScreenState extends State<OrderFormScreen> {
               },
             ),
           ),
-          const SliverToBoxAdapter(
+          SliverToBoxAdapter(
+            key: _section2Key,
             child: Padding(
               padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
               child: Text(
@@ -204,6 +292,7 @@ class _OrderFormScreenState extends State<OrderFormScreen> {
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: ElevatedButton(
+                key: _bottomKey,
                 onPressed: _addNewItem, 
                 child: const Icon(Icons.add_shopping_cart),
               ),
@@ -321,6 +410,15 @@ class CustomerFormDraft {
     addressController.text = initialAddress ?? '';
   }
 
+  late final Listenable listenable = Listenable.merge([
+    nameController,
+    addressController,
+  ]);
+
+  bool get hasAnyInput {
+    return nameController.text.trim().isNotEmpty;
+  }
+
   void dispose() {
     nameController.dispose();
     addressController.dispose();
@@ -348,19 +446,27 @@ class CustomItemDraft {
     priceController.text = initialPrice ?? '0';
   }
 
+  // Tetap int agar aman dipakai untuk perhitungan total
   int get parsedPrice {
     final clean = priceController.text.replaceAll(RegExp(r'[^0-9]'), '');
     return int.tryParse(clean) ?? 0;
   }
 
+  // Helper untuk mengecek apakah field harga berisi angka yang valid (tidak kosong)
+  bool get hasValidPriceText {
+    final clean = priceController.text.replaceAll(RegExp(r'[^0-9]'), '');
+    return clean.isNotEmpty && int.tryParse(clean) != null;
+  }
+
   bool get isValidItem {
-    return nameController.text.trim().isNotEmpty && parsedPrice > 0;
+    return nameController.text.trim().isNotEmpty && hasValidPriceText;
   }
 
   bool get hasAnyInput {
     final hasName = nameController.text.trim().isNotEmpty;
     final hasQty = qtyController.text.trim().isNotEmpty;
-    final hasPrice = parsedPrice > 0;
+    final hasPrice = hasValidPriceText && parsedPrice > 0;
+    
     return hasName || hasQty || hasPrice;
   }
 

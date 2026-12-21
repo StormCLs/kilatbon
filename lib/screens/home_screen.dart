@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:kilatbon/data/order_repository.dart';
 import 'package:kilatbon/models/customer_order.dart';
 import 'package:kilatbon/screens/order_form_screen.dart';
+import 'package:kilatbon/screens/preset_manager_screen.dart';
 import 'package:kilatbon/screens/receipt_screen.dart';
 import 'package:kilatbon/utils/rupiah_formatter.dart';
 
@@ -38,7 +39,21 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('KilatBon'),
+        title: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(child: Text("KilatBon")),
+            IconButton(
+              onPressed: () {
+                Navigator.push(
+                  context, 
+                  MaterialPageRoute(builder: (context) => PresetManagerScreen()),
+                );
+              }, 
+              icon: Icon(Icons.more_vert)
+            )
+          ],
+        ),
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () async {
@@ -98,7 +113,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         await _loadData();
                       },
                       child: Ink(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                        padding: const EdgeInsets.fromLTRB(2, 2, 6, 2),
                         decoration: BoxDecoration(
                           color: order.isPaid ? const Color.fromARGB(20, 76, 175, 79) : const Color.fromARGB(20, 255, 193, 7),
                           borderRadius: BorderRadius.circular(100),
@@ -159,7 +174,21 @@ class _HomeScreenState extends State<HomeScreen> {
                               Text(order.customerAddress!)
                           ],
                         ),
-                      )
+                      ),
+                      IconButton(
+                        onPressed: () {
+                        }, 
+                        icon: Icon(Icons.edit_note),
+                      ),
+                      IconButton(
+                        onPressed: () {
+                          Navigator.push(
+                            context, 
+                            MaterialPageRoute(builder: (context) => ReceiptScreen(id: order.id!))
+                          );
+                        }, 
+                        icon: Icon(Icons.chevron_right),
+                      ),
                     ],
                   ),
                 ],

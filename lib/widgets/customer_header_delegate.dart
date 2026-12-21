@@ -32,5 +32,7 @@ class CustomerHeaderDelegate extends SliverPersistentHeaderDelegate {
   }
 
   @override
-  bool shouldRebuild(covariant SliverPersistentHeaderDelegate oldDelegate) => true;
+  bool shouldRebuild(covariant CustomerHeaderDelegate oldDelegate) {
+    return oldDelegate._customerFormDraft != _customerFormDraft;
+  }
 }
