@@ -3,12 +3,20 @@ import 'package:flutter/services.dart';
 import 'package:kilatbon/data/preset_repository.dart';
 import 'package:kilatbon/models/customer_preset.dart';
 import 'package:kilatbon/models/item_preset.dart';
+import 'package:kilatbon/models/preset_form.dart';
+import 'package:kilatbon/widgets/preset_form_card.dart';
 
-class PresetFormScreen extends StatefulWidget{
+class PresetFormScreen extends StatefulWidget {
   final bool isFirstTab;
+  // Tambahkan 2 properti opsional ini agar bisa menerima kiriman dari PresetManagerScreen
+  final List<CustomerPreset>? initialCustomerPresets;
+  final List<ItemPreset>? initialItemPresets;
+
   const PresetFormScreen({
     super.key,
-    required this.isFirstTab
+    required this.isFirstTab,
+    this.initialCustomerPresets,
+    this.initialItemPresets,
   });
 
   @override
@@ -16,12 +24,39 @@ class PresetFormScreen extends StatefulWidget{
 }
 
 class _PresetFormScreenState extends State<PresetFormScreen> {
+  final PresetRepository _presetRepo = PresetRepository();
   final List<BasePresetForm> _forms = [];
+  int _initialCount = 0;
 
   @override
   void initState() {
     super.initState();
-    _addNewForm(); // Minimal ada 1 card saat pertama dibuka
+
+    if (widget.isFirstTab) {
+      final existingCustomers = widget.initialCustomerPresets;
+      if (existingCustomers != null && existingCustomers.isNotEmpty) {
+        // Mode Edit: Isi form dengan data lama
+        _forms.addAll(
+          existingCustomers.map((preset) => CustomerSetForm(initialPreset: preset)),
+        );
+      } else {
+        // Mode Tambah Baru: Buat 1 baris kosong
+        _forms.add(CustomerSetForm());
+      }
+    } else {
+      final existingItems = widget.initialItemPresets;
+      if (existingItems != null && existingItems.isNotEmpty) {
+        // Mode Edit: Isi form dengan data lama
+        _forms.addAll(
+          existingItems.map((preset) => ItemSetForm(initialPreset: preset)),
+        );
+      } else {
+        // Mode Tambah Baru: Buat 1 baris kosong
+        _forms.add(ItemSetForm());
+      }
+    }
+
+    _initialCount = _forms.length;
   }
 
   void _addNewForm() {
@@ -36,7 +71,7 @@ class _PresetFormScreenState extends State<PresetFormScreen> {
 
   void _removeForm(int index) {
     setState(() {
-      _forms[index].dispose(); // Jangan lupa dispose controller-nya
+      _forms[index].dispose(); 
       _forms.removeAt(index);
     });
   }
@@ -49,40 +84,107 @@ class _PresetFormScreenState extends State<PresetFormScreen> {
     super.dispose();
   }
 
+  Future<void> _handleSave({bool shouldExit = false}) async {
+    final changedForms = _forms.where((f) => f.hasChanged).toList();
+    if (changedForms.isEmpty) return;
+
+    if (widget.isFirstTab) {
+      final customerForms = changedForms.whereType<CustomerSetForm>().toList();
+      await _presetRepo.saveCustomerForms(customerForms);
+    } else {
+      final itemForms = changedForms.whereType<ItemSetForm>().toList();
+      await _presetRepo.saveItemForms(itemForms);
+    }
+
+    if (!mounted) return;
+
+    // <-- 3. Perbarui jumlah baseline dan refresh state agar _hasUnsavedChanges menjadi false
+    setState(() {
+      _initialCount = _forms.length;
+    });
+
+    if (shouldExit) {
+      Navigator.pop(context, true);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Perubahan berhasil disimpan')),
+      );
+    }
+  }
+
+  Future<bool> _showDiscardDialog() async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Buang perubahan?'),
+        content: const Text(
+          'Perubahan yang belum disimpan akan hilang jika kamu keluar dari halaman ini.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Keluar'),
+          ),
+        ],
+      ),
+    );
+    return result ?? false;
+  }
+
   bool get _isReady {
     return _forms.any((item) => item.hasAnyInput) && _forms.every((item) => item.hasAnyInput);
   }
 
-  Future<void> _handleSave() async {
-    final changedForms = _forms.where((f) => f.hasChanged).toList();
+  bool get _hasUnsavedChanges {
+    if (_forms.length != _initialCount) return true;
 
-    if (widget.isFirstTab) {
-      final customerForms = changedForms.whereType<CustomerSetForm>().toList();
-      await saveCustomerPreset(customerForms);
-    } else {
-      final itemForms = changedForms.whereType<ItemSetForm>().toList();
-      await saveItemPreset(itemForms);
-    }
-
-    if (!mounted) return;
-    Navigator.pop(context, true);
+    return _forms.any((item) => item.hasChanged);
   }
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        for (final item in _forms) item.listenable
+      ]),
+      builder: (context, child) {
+        return PopScope(
+          canPop: !_hasUnsavedChanges,
+          onPopInvokedWithResult: (bool didPop, dynamic result) async {
+            if (didPop) return;
+        
+            final shouldDiscard = await _showDiscardDialog();
+            if (shouldDiscard && context.mounted) {
+              Navigator.of(context).pop();
+            }
+          },
+          child: child!,
+        );
+      },
+      child: _mainContent(context),
+    );
+  }
+
+  Scaffold _mainContent(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text('Preset Form ${widget.isFirstTab ? "Customer" : "Item"}'),),
       floatingActionButton: FloatingActionButton(
         onPressed: () {
+          _addNewForm();
         },
+        child: Icon(Icons.add),
       ),
       bottomNavigationBar: SafeArea(
         child: Container(
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.surfaceContainer,
           ),
-          height: 60,
-          padding: EdgeInsets.all(4.0),
+          height: 68,
+          padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
           child: ListenableBuilder(
             listenable: Listenable.merge([
               for (final item in _forms) item.listenable,
@@ -90,45 +192,16 @@ class _PresetFormScreenState extends State<PresetFormScreen> {
             builder: (context, _) {
               return Row(
                 children: [
-                  Expanded(
-                    child: Material(
-                      color: Colors.white, // Pindahkan warna ke Material agar ripple terlihat
-                      child: InkWell(
-                        onTap: _isReady 
-                          ? () {
-                            _handleSave();
-                            Navigator.pop(context);
-                          } 
-                          : null,
-                        splashColor: Colors.grey.withValues(alpha: 0.2), // Warna percikan saat ditekan
-                        highlightColor: Colors.grey.withValues(alpha: 0.1), // Warna saat ditahan
-                        child: AnimatedContainer(
-                          padding: const EdgeInsets.all(16.0),
-                          duration: const Duration(milliseconds: 200),
-                          alignment: Alignment.center,
-                          child: const Text('Simpan dan Keluar'),
-                        ),
-                      ),
-                    ),
+                  _buildActionButton(
+                    label: "Simpan dan Keluar",
+                    isPrimary: true, // Sangat mencolok (warna utama tema)
+                    onTap: _isReady ? () => _handleSave(shouldExit: true) : null,
                   ),
-                  SizedBox(width: 4,),
-                  Expanded(
-                    child: Material(
-                      color: Colors.white, // Pindahkan warna ke Material agar ripple terlihat
-                      child: InkWell(
-                        onTap: _isReady 
-                          ? () {_handleSave();} 
-                          : null,
-                        splashColor: Colors.grey.withValues(alpha: 0.2), // Warna percikan saat ditekan
-                        highlightColor: Colors.grey.withValues(alpha: 0.1), // Warna saat ditahan
-                        child: AnimatedContainer(
-                          padding: const EdgeInsets.all(16.0),
-                          duration: const Duration(milliseconds: 200),
-                          alignment: Alignment.center,
-                          child: const Text('Simpan'),
-                        ),
-                      ),
-                    ),
+                  const SizedBox(width: 8),
+                  _buildActionButton(
+                    label: "Simpan",
+                    isPrimary: false, // Kontras lembut di atas surfaceContainer
+                    onTap: _isReady ? () => _handleSave(shouldExit: false) : null,
                   ),
                 ],
               );
@@ -154,373 +227,76 @@ class _PresetFormScreenState extends State<PresetFormScreen> {
         separatorBuilder: (BuildContext context, int index) => const SizedBox(height: 12),
         itemBuilder: (context, index) {
           final currentForm = _forms[index];
+
           if (currentForm is CustomerSetForm) {
-            return CustomerFormCard(
+            return PresetFormCard(
               key: ValueKey(currentForm),
-              form: currentForm,
-              onRemove: () => _removeForm(index),
-              index: index,
+              nameController: currentForm.nameController, 
+              secondaryController: currentForm.addressController, 
+              isFavoriteNotifier: currentForm.isFavorite, 
+              nameLabel: "Nama cutomer ${index + 1}", 
+              secondaryLabel: "Alamat", 
+              onRemove: () => _removeForm(index)
             );
           } else if (currentForm is ItemSetForm) {
-            return ItemFormCard(
-              key: ValueKey(currentForm), 
-              form: currentForm,
-              onRemove: () => _removeForm(index), 
-              index: index,
+            return PresetFormCard(
+              key: ValueKey(currentForm),
+              nameController: currentForm.nameController, 
+              secondaryController: currentForm.priceController, 
+              isFavoriteNotifier: currentForm.isFavorite, 
+              nameLabel: "Nama barang ${index + 1}", 
+              secondaryLabel: "Harga",
+              secondaryKeyboardType: TextInputType.number,
+              secondaryInputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              onRemove: () => _removeForm(index)
             );
           }
-          return null;
+          return const SizedBox.shrink();
         }, 
       ),
     );
   }
-}
 
-class ItemFormCard extends StatefulWidget {
-  final ItemSetForm form;
-  final VoidCallback onRemove;
-  final int index;
-  const ItemFormCard({
-    super.key,
-    required this.form,
-    required this.onRemove,
-    required this.index
-  });
+  Widget _buildActionButton({
+    required String label,
+    required VoidCallback? onTap,
+    bool isPrimary = true,
+  }) {
+    final isEnabled = onTap != null;
+    final colorScheme = Theme.of(context).colorScheme;
 
-  @override
-  State<ItemFormCard> createState() => _ItemFormCardState();
-}
+    final Color backgroundColor = !isEnabled
+        ? colorScheme.surfaceContainerHighest
+        : (isPrimary ? colorScheme.primary : colorScheme.secondaryContainer);
 
-class _ItemFormCardState extends State<ItemFormCard> {
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: EdgeInsets.all(16.0),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: widget.form.nameController,
-                    decoration: InputDecoration(
-                      labelText: "Nama barang ${widget.index + 1}",
-                      border: const OutlineInputBorder()
-                    )
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.delete_sweep, color: Colors.redAccent),
-                  onPressed: widget.onRemove,
-                ),
-              ],
+    final Color textColor = !isEnabled
+        ? colorScheme.onSurfaceVariant.withValues(alpha: 0.5)
+        : (isPrimary ? colorScheme.onPrimary : colorScheme.onSecondaryContainer);
+
+    return Expanded(
+      child: Material(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(100), // Bentuk kapsul/rounded penuh
+        clipBehavior: Clip.antiAlias, // Memotong InkWell agar mengikuti lengkungan
+        elevation: isEnabled ? 1 : 0, // Sedikit elevasi agar menonjol dari background
+        child: InkWell(
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            padding: const EdgeInsets.symmetric(horizontal: 12.0),
+            alignment: Alignment.center,
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: textColor,
+              ),
             ),
-            const Divider(),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: widget.form.priceController,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    decoration: InputDecoration(
-                      labelText: "Harga",
-                    )
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Material(
-                  color: Colors.transparent, // Wajib agar efek ripple InkWell terlihat
-                  child: InkWell(
-
-                    borderRadius: BorderRadius.circular(100), // Membulatkan sudut efek sentuhan
-                    onTap: () async {
-                      setState(() {widget.form.isFavorite = !widget.form.isFavorite;});
-                    },
-                    child: Ink(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: widget.form.isFavorite ? const Color.fromARGB(20, 76, 175, 79) : const Color.fromARGB(20, 255, 193, 7),
-                        borderRadius: BorderRadius.circular(100),
-                        border: Border.all(
-                          color: widget.form.isFavorite ? Colors.green : const Color.fromARGB(255, 187, 132, 4),
-                          width: 1.5,
-                        )
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min, // Lebar pas sesuai isi
-                        children: [
-                          Icon(
-                            widget.form.isFavorite ? Icons.favorite : Icons.favorite_border,
-                            color: widget.form.isFavorite ? Colors.green : const Color.fromARGB(255, 187, 132, 4),
-                            size: 22,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            "Favorite",
-                            style: TextStyle(
-                              fontWeight: FontWeight.w500,
-                              color: widget.form.isFavorite ? Colors.green.shade700 : const Color.fromARGB(255, 187, 132, 4),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            )
-          ],
-        ), 
+          ),
+        ),
       ),
     );
   }
-}
-
-class CustomerFormCard extends StatefulWidget {
-  final CustomerSetForm form;
-  final VoidCallback onRemove;
-  final int index;
-  const CustomerFormCard({
-    super.key,
-    required this.form,
-    required this.onRemove,
-    required this.index
-  });
-
-  @override
-  State<CustomerFormCard> createState() => _CustomerFormCardState();
-}
-
-class _CustomerFormCardState extends State<CustomerFormCard> {
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: EdgeInsets.all(16.0),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: widget.form.nameController,
-                    decoration: InputDecoration(
-                      labelText: "Nama customer ${widget.index + 1}",
-                      border: const OutlineInputBorder()
-                    )
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.delete_sweep, color: Colors.redAccent),
-                  onPressed: widget.onRemove,
-                ),
-              ],
-            ),
-            const Divider(),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: widget.form.addressController,
-                    decoration: InputDecoration(
-                      labelText: "Alamat",
-                    )
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Material(
-                  color: Colors.transparent, // Wajib agar efek ripple InkWell terlihat
-                  child: InkWell(
-
-                    borderRadius: BorderRadius.circular(100), // Membulatkan sudut efek sentuhan
-                    onTap: () async {
-                      setState(() {widget.form.isFavorite = !widget.form.isFavorite;});
-                    },
-                    child: Ink(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: widget.form.isFavorite ? const Color.fromARGB(20, 76, 175, 79) : const Color.fromARGB(20, 255, 193, 7),
-                        borderRadius: BorderRadius.circular(100),
-                        border: Border.all(
-                          color: widget.form.isFavorite ? Colors.green : const Color.fromARGB(255, 187, 132, 4),
-                          width: 1.5,
-                        )
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min, // Lebar pas sesuai isi
-                        children: [
-                          Icon(
-                            widget.form.isFavorite ? Icons.favorite : Icons.favorite_border,
-                            color: widget.form.isFavorite ? Colors.green : const Color.fromARGB(255, 187, 132, 4),
-                            size: 22,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            "Favorite",
-                            style: TextStyle(
-                              fontWeight: FontWeight.w500,
-                              color: widget.form.isFavorite ? Colors.green.shade700 : const Color.fromARGB(255, 187, 132, 4),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            )
-          ],
-        ), 
-      ),
-    );
-  }
-}
-
-// 1. Buat kelas induknya (gunakan 'sealed' jika pakai Dart 3+ agar pengecekan tipe lebih ketat)
-sealed class BasePresetForm {
-  final nameController = TextEditingController();
-  bool isFavorite = false;
-
-  Listenable get listenable;
-  bool get hasChanged;
-  bool get hasAnyInput;
-
-  void dispose() {
-    nameController.dispose();
-  }
-}
-
-// 2. Turunkan CustomerSetForm dari BasePresetForm
-class CustomerSetForm extends BasePresetForm {
-  final CustomerPreset? initialPreset;
-  final addressController = TextEditingController();
-
-  @override
-  late final Listenable listenable = Listenable.merge([
-    nameController,
-    addressController,
-  ]);
-
-  CustomerSetForm({this.initialPreset}) {
-    nameController.text = initialPreset?.name ?? '';
-    addressController.text = initialPreset?.address ?? '';
-    isFavorite = initialPreset?.isFavorite ?? false;
-  }
-
-  @override
-  bool get hasChanged {
-    if (initialPreset == null) {
-      return nameController.text.trim().isNotEmpty ||
-          addressController.text.trim().isNotEmpty ||
-          isFavorite;
-    }
-    final nameChanged = nameController.text.trim() != initialPreset!.name;
-    final addressChanged = addressController.text.trim() != (initialPreset!.address ?? '');
-    final favoriteChanged = isFavorite != initialPreset!.isFavorite;
-    return nameChanged || addressChanged || favoriteChanged;
-  }
-
-  @override
-  bool get hasAnyInput => nameController.text.trim().isNotEmpty;
-
-  @override
-  void dispose() {
-    super.dispose(); // otomatis dispose nameController
-    addressController.dispose();
-  }
-}
-
-// 3. Turunkan ItemSetForm dari BasePresetForm
-class ItemSetForm extends BasePresetForm {
-  final ItemPreset? initialPreset;
-  final priceController = TextEditingController();
-
-  @override
-  late final Listenable listenable = Listenable.merge([
-    nameController,
-    priceController,
-  ]);
-
-  ItemSetForm({this.initialPreset}) {
-    nameController.text = initialPreset?.name ?? '';
-    priceController.text =
-        initialPreset != null ? initialPreset!.defaultPrice.toString() : '0';
-    isFavorite = initialPreset?.isFavorite ?? false;
-  }
-
-  int get parsedPrice {
-    final clean = priceController.text.replaceAll(RegExp(r'[^0-9]'), '');
-    return int.tryParse(clean) ?? 0;
-  }
-
-  @override
-  bool get hasChanged {
-    if (initialPreset == null) {
-      return nameController.text.trim().isNotEmpty || parsedPrice > 0 || isFavorite;
-    }
-    final nameChanged = nameController.text.trim() != initialPreset!.name;
-    final priceChanged = parsedPrice != initialPreset!.defaultPrice;
-    final favoriteChanged = isFavorite != initialPreset!.isFavorite;
-    return nameChanged || priceChanged || favoriteChanged;
-  }
-
-  @override
-  bool get hasAnyInput => nameController.text.trim().isNotEmpty && parsedPrice > 0;
-
-  @override
-  void dispose() {
-    super.dispose();
-    priceController.dispose();
-  }
-}
-
-Future<void> saveCustomerPreset(List<CustomerSetForm> customers) async {
-  final PresetRepository presetRepo = PresetRepository();
-  final List<CustomerPreset> customerSet = [];
-
-  for (final input in customers) {
-    final String name = input.nameController.text.trim();
-    final String? address = input.addressController.text.trim().isEmpty
-      ? null
-      : input.addressController.text.trim();
-    final bool favorite = input.isFavorite;
-
-    customerSet.add(
-      CustomerPreset(
-        name: name,
-        address: address,
-        isFavorite: favorite,
-        createdAt: DateTime.now()
-      )
-    );
-  }
-
-  await presetRepo.insertCustomerPresetAll(customerSet);
-}
-
-Future<void> saveItemPreset(List<ItemSetForm> items) async {
-  final PresetRepository presetRepo = PresetRepository();
-  final List<ItemPreset> itemSet = [];
-
-  for (final input in items) {
-    final String name = input.nameController.text.trim();
-    final int price = int.tryParse(input.priceController.text) ?? 1;
-    final bool favorite = input.isFavorite;
-
-    itemSet.add(
-      ItemPreset(
-        name: name,
-        defaultPrice: price,
-        isFavorite: favorite,
-        createdAt: DateTime.now()
-      )
-    );
-  }
-
-  await presetRepo.insertItemPresetAll(itemSet);
 }

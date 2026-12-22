@@ -1,4 +1,5 @@
 import 'package:kilatbon/models/customer_order.dart';
+import 'package:kilatbon/models/order_form_draft.dart';
 import 'package:kilatbon/models/order_item.dart';
 import 'database_helper.dart';
 
@@ -157,5 +158,65 @@ class OrderRepository {
         itemMaps.map((itemMap) => OrderItem.fromMap(itemMap)).toList();
 
     return CustomerOrder.fromMap(orderMaps.first, items: items);
+  }
+
+  Future<int> saveOrderFromDraft({
+    required CustomerFormDraft customer,
+    required List<CustomItemDraft> customItems,
+    required List<UnitItemDraft> unitItems,
+    CustomerOrder? existingOrder,
+  }) async {
+    final String name = customer.nameController.text.trim();
+    final String? address = customer.addressController.text.trim().isEmpty
+        ? null
+        : customer.addressController.text.trim();
+
+    final List<OrderItem> items = [
+      ...unitItems.map((input) => input.toOrderItem()),
+
+      for (final input in customItems)
+        if (input.nameController.text.trim().isNotEmpty)
+          OrderItem.custom(
+            itemName: input.nameController.text.trim(),
+            customQty: input.qtyController.text.trim(),
+            totalPrice: input.parsedPrice,
+          ),
+    ];
+
+    if (existingOrder != null) {
+      final updatedDraft = existingOrder.copyWith(
+        customerName: name,
+        customerAddress: address,
+        items: items,
+      );
+
+      final finalUpdatedOrder = updatedDraft.copyWith(
+        totalAmount: updatedDraft.calculatedTotal,
+      );
+
+      await updateOrder(finalUpdatedOrder);
+      return existingOrder.id!;
+    } else {
+      final now = DateTime.now();
+      final datePrefix = 'KB-'
+          '${now.day.toString().padLeft(2, '0')}'
+          '${now.month.toString().padLeft(2, '0')}'
+          '${now.year}-';
+
+      final draftOrder = CustomerOrder(
+        receiptNumber: datePrefix,
+        customerName: name,
+        customerAddress: address,
+        items: items,
+        totalAmount: 0,
+        createdAt: now,
+      );
+
+      final finalOrder = draftOrder.copyWith(
+        totalAmount: draftOrder.calculatedTotal,
+      );
+
+      return await insertOrder(finalOrder);
+    }
   }
 }

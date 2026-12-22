@@ -7,21 +7,27 @@ import 'package:kilatbon/screens/preset_form_screen.dart';
 import 'package:kilatbon/utils/rupiah_formatter.dart';
 
 class PresetManagerScreen extends StatefulWidget{
-  const PresetManagerScreen({super.key});
+  const PresetManagerScreen({
+    super.key
+  });
 
   @override
   State<PresetManagerScreen> createState() => _PresetManagerScreenState();
 }
 
 class _PresetManagerScreenState extends State<PresetManagerScreen> {
+// === 1. CONTROLLERS & REPOSITORY ===
   final PresetRepository _presetRepo = PresetRepository();
   final PageController _pageController = PageController();
+
+  // === 2. STATE DATA & UI ===
   List<CustomerPreset> _customerSet = [];
   List<ItemPreset> _itemSet = [];
-
   bool _isFirstTab = true;
+  bool _isSelectionMode = false;
+  final Set<int> _selectedIds = {};
 
-
+  // === 3. LIFECYCLE ===
   @override
   void initState() {
     super.initState();
@@ -34,82 +40,196 @@ class _PresetManagerScreenState extends State<PresetManagerScreen> {
     super.dispose();
   }
 
-  void _onTabTapped(int index) {
-    _pageController.animateToPage(
-      index,
-      duration: const Duration(milliseconds: 250),
-      curve: Curves.easeInOut
-    );
-  }
-
   Future<void> _loadData() async {
-    final setCus = await _presetRepo.getAllCustomerPresets();
-    final setItem = await _presetRepo.getAllItemPresets();
+    final results = await Future.wait([
+      _presetRepo.getAllCustomerPresets(),
+      _presetRepo.getAllItemPresets(),
+    ]);
 
     if (!mounted) return;
 
     setState(() {
-      _customerSet = setCus;
-      _itemSet = setItem;
+      _customerSet = results[0] as List<CustomerPreset>;
+      _itemSet = results[1] as List<ItemPreset>;
     });
+  }
+
+  // === 4. LOGIKA TAB & SELEKSI ===
+  void _onTabTapped(int index) {
+    _pageController.animateToPage(
+      index,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeInOut,
+    );
+  }
+
+  void _exitSelectionMode() {
+    setState(() {
+      _isSelectionMode = false;
+      _selectedIds.clear();
+    });
+  }
+
+  void _toggleSelection(int? id) {
+    if (id == null) return;
+    setState(() {
+      if (!_selectedIds.add(id)) {
+        _selectedIds.remove(id);
+      }
+    });
+  }
+
+  // === 5. NAVIGASI KE FORM ===
+  Future<void> _navigateToEditForm() async {
+    if (_selectedIds.isEmpty) return;
+
+    final selectedCustomers = _isFirstTab
+        ? _customerSet.where((c) => _selectedIds.contains(c.id)).toList()
+        : null;
+    final selectedItems = !_isFirstTab
+        ? _itemSet.where((i) => _selectedIds.contains(i.id)).toList()
+        : null;
+
+    _exitSelectionMode();
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => PresetFormScreen(
+          isFirstTab: _isFirstTab,
+          initialCustomerPresets: selectedCustomers,
+          initialItemPresets: selectedItems,
+        ),
+      ),
+    );
+    _loadData();
+  }
+
+  Future<void> _confirmAndDeleteCustomer(CustomerPreset item) async {
+    if (item.id == null) return;
+
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Hapus Pelanggan'),
+        content: Text('Yakin ingin menghapus preset "${item.name}"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      await _presetRepo.deleteCustomerPreset(item.id!);
+      if (!mounted) return;
+      _loadData();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Preset "${item.name}" dihapus')),
+      );
+    }
+  }
+
+  Future<void> _confirmAndDeleteItem(ItemPreset item) async {
+    if (item.id == null) return;
+
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Hapus Barang'),
+        content: Text('Yakin ingin menghapus preset "${item.name}"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      await _presetRepo.deleteItemPreset(item.id!);
+      if (!mounted) return;
+      _loadData();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Preset "${item.name}" dihapus')),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('Preset Manager'),
+        leading: _isSelectionMode
+            ? IconButton(
+                icon: const Icon(Icons.close),
+                onPressed: _exitSelectionMode,
+              )
+            : null,
+        title: Text(
+          _isSelectionMode
+              ? '${_selectedIds.length} Terpilih'
+              : 'Preset Manager',
+        ),
+        actions: [
+          if (!_isSelectionMode)
+            TextButton.icon(
+              onPressed: (_isFirstTab ? _customerSet.isEmpty : _itemSet.isEmpty)
+                  ? null
+                  : () => setState(() => _isSelectionMode = true),
+              icon: const Icon(Icons.checklist, size: 20),
+              label: const Text('Pilih Edit'),
+            ),
+        ],
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          Navigator.push(
-            context, 
-            MaterialPageRoute(builder: (context) => PresetFormScreen(isFirstTab: _isFirstTab))
-          );
-          setState(() {
-            _loadData();
-          });
-        },
-      ),
+      floatingActionButton: _isSelectionMode
+          ? null
+          : FloatingActionButton(
+              onPressed: () async {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => PresetFormScreen(isFirstTab: _isFirstTab),
+                  ),
+                );
+                _loadData();
+              },
+              child: const Icon(Icons.add),
+            ),
+      bottomNavigationBar: _isSelectionMode
+          ? SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: FilledButton.icon(
+                  onPressed: _selectedIds.isNotEmpty ? _navigateToEditForm : null,
+                  icon: const Icon(Icons.edit),
+                  label: Text(
+                    _selectedIds.isEmpty
+                        ? 'Pilih minimal 1 preset'
+                        : 'Edit ${_selectedIds.length} ${_isFirstTab ? 'Pelanggan' : 'Barang'}',
+                  ),
+                ),
+              ),
+            )
+          : null,
       body: SafeArea(
         child: NestedScrollView(
           headerSliverBuilder: (context, innerBoxIsScrolled) {
             return [
-              SliverPersistentHeader(
-                pinned: true,
-                delegate: _StickyTabBarDelegate(
-                  height: 64,
-                  child: Container(
-                    color: Theme.of(context).scaffoldBackgroundColor,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade200,
-                        borderRadius: BorderRadius.circular(12)
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: _buildTabItem(
-                              title: "Customer",
-                              isSelected: _isFirstTab,
-                              onTap: () => _onTabTapped(0),
-                            ),
-                          ),
-                          Expanded(
-                            child: _buildTabItem(
-                              title: "Item", 
-                              isSelected: !_isFirstTab, 
-                              onTap: () => _onTabTapped(1)
-                            ),
-                          )
-                        ],
-                      ),
-                    ),
-                  )
-                ),
-              )
+              _pinnedTabbar(context)
             ];
           },
           body: PageView(
@@ -117,11 +237,32 @@ class _PresetManagerScreenState extends State<PresetManagerScreen> {
             onPageChanged: (index) {
               setState(() {
                 _isFirstTab = (index == 0);
+                _exitSelectionMode();
               });
             },
             children: [
-              _listTabCustomerSet(),
-              _listTabItemSet(),
+              _buildPresetList(
+                items: _customerSet, 
+                itemBuilder: ((item) => _buildPresetCard(
+                  context: context, 
+                  id: item.id, 
+                  title: item.name, 
+                  subtitle: item.address,
+                  date: DateFormat('dd MMM yyyy').format(item.createdAt),
+                  onDelete: () => _confirmAndDeleteCustomer(item)
+                ))
+              ),
+              _buildPresetList(
+                items: _itemSet, 
+                itemBuilder: ((item) => _buildPresetCard(
+                  context: context, 
+                  id: item.id, 
+                  title: item.name,
+                  subtitle: RupiahFormatter.format(item.defaultPrice),
+                  date: DateFormat('dd MMM yyyy').format(item.createdAt),
+                  onDelete: () => _confirmAndDeleteItem(item)
+                ))
+              ),
             ],
           ),
         ),
@@ -129,83 +270,123 @@ class _PresetManagerScreenState extends State<PresetManagerScreen> {
     );
   }
 
-  CustomScrollView _listTabCustomerSet() {
+  CustomScrollView _buildPresetList<T>({
+    required List<T> items,
+    required Widget Function(T item) itemBuilder,
+  }) {
     return CustomScrollView(
       slivers: [
         SliverPadding(
           padding: const EdgeInsets.all(16),
           sliver: SliverList.separated(
-            itemCount: _customerSet.length,
-            separatorBuilder: (BuildContext context, int index) => const SizedBox(height: 10,),
-            itemBuilder: (context, index) {
-              final item = _customerSet[index];
-              return Card(
-                child: Padding(
-                  padding: EdgeInsets.all(12.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(item.name),
-                              if (item.address != null) Text(item.address!),
-                              Text(DateFormat('dd MMM yyyy').format(item.createdAt))
-                            ],
-                          )
-                        ],
-                      )
-                    ],
-                  ),
-                ),
-              );
-            }
-          )
-        )
+            itemCount: items.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 10),
+            itemBuilder: (context, index) => itemBuilder(items[index]),
+          ),
+        ),
       ],
     );
   }
 
-  CustomScrollView _listTabItemSet() {
-    return CustomScrollView(
-      slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.all(16),
-          sliver: SliverList.separated(
-            itemCount: _itemSet.length,
-            separatorBuilder: (BuildContext context, int index) => const SizedBox(height: 10,),
-            itemBuilder: (context, index) {
-              final item = _itemSet[index];
-              return Card(
-                child: Padding(
-                  padding: EdgeInsets.all(12.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(item.name),
-                              Text(RupiahFormatter.format(item.defaultPrice)),
-                              Text(DateFormat('dd MMM yyyy').format(item.createdAt))
-                            ],
-                          )
-                        ],
-                      )
-                    ],
+  SliverPersistentHeader _pinnedTabbar(BuildContext context) {
+    return SliverPersistentHeader(
+      pinned: true,
+      delegate: _StickyTabBarDelegate(
+        height: 64,
+        child: Container(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: Colors.grey.shade200,
+              borderRadius: BorderRadius.circular(12)
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _buildTabItem(
+                    title: "Customer",
+                    isSelected: _isFirstTab,
+                    onTap: () => _onTabTapped(0),
                   ),
                 ),
-              );
-            }
-          )
+                Expanded(
+                  child: _buildTabItem(
+                    title: "Item", 
+                    isSelected: !_isFirstTab, 
+                    onTap: () => _onTabTapped(1)
+                  ),
+                )
+              ],
+            ),
+          ),
         )
-      ],
+      ),
     );
   }
+
+  Card _buildPresetCard({
+    required BuildContext context,
+    required int? id,
+    required String title,
+    String? subtitle,
+    required String date,
+    required VoidCallback onDelete
+  }) {
+    final isSelected = id != null && _selectedIds.contains(id);
+    return Card(
+      color: isSelected
+          ? Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.35)
+          : null,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onLongPress: () {
+          if (id == null) return;
+          setState(() => _isSelectionMode = true);
+          _toggleSelection(id);
+        },
+        onTap: () {
+          if (_isSelectionMode && id != null) {
+            _toggleSelection(id);
+          }
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(12.0),
+          child: Row(
+            children: [
+              if (_isSelectionMode) ...[
+                Checkbox(
+                  value: isSelected,
+                  onChanged: id == null
+                      ? null
+                      : (_) => _toggleSelection(id),
+                ),
+                const SizedBox(width: 4),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+                    if (subtitle != null) Text(subtitle),
+                    Text(date),
+                  ],
+                ),
+              ),
+              if (!_isSelectionMode)
+                IconButton(
+                  icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                  tooltip: 'Hapus preset',
+                  onPressed: onDelete,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildTabItem({
     required String title,
     required bool isSelected,

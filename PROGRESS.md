@@ -26,8 +26,8 @@
 - [x] **Langkah 2b**: Finalisasi field `address` (hapus `phone`) dan salin ke `CustomerOrder.customerAddress`.
 - [x] **Langkah 3**: Buat `DatabaseHelper` & repository (`PresetRepository`, `OrderRepository`) di `lib/data/` + `test/database_test.dart`.
 - [x] **Langkah 4**: Buat helper format Rupiah & tanggal di `lib/utils/`.
-- [ ] **Langkah 5**: Bangun UI minimalis fungsional (`lib/screens/`, `lib/widgets/`) untuk input hibrida, daftar pesanan, toggle Lunas/Belum Lunas, dan kelola preset.
-- [ ] **Langkah 6**: Ekspor struk ke gambar PNG & uji di perangkat Android fisik via ADB.
+- [x] **Langkah 5**: Bangun UI minimalis fungsional (`lib/screens/`, `lib/widgets/`) untuk input hibrida, daftar pesanan, toggle Lunas/Belum Lunas, dan kelola preset.
+- [x] **Langkah 6**: Ekspor struk ke gambar PNG & uji di perangkat Android fisik via ADB.
 
 ## Changes & Reason
 - **2026-12-17 — Skema DB diselaraskan dengan keputusan FK minimal**: hapus `customer_preset_id`/`item_preset_id` dari tabel transaksi; pertahankan hanya `order_items.order_id -> orders.id` (`ON DELETE CASCADE`). Alasan: `orders`/`order_items` adalah snapshot, preset hanya sumber input/autocomplete.
