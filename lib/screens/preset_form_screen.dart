@@ -86,28 +86,38 @@ class _PresetFormScreenState extends State<PresetFormScreen> {
 
   Future<void> _handleSave({bool shouldExit = false}) async {
     final changedForms = _forms.where((f) => f.hasChanged).toList();
-    if (changedForms.isEmpty) return;
 
-    if (widget.isFirstTab) {
-      final customerForms = changedForms.whereType<CustomerSetForm>().toList();
-      await _presetRepo.saveCustomerForms(customerForms);
-    } else {
-      final itemForms = changedForms.whereType<ItemSetForm>().toList();
-      await _presetRepo.saveItemForms(itemForms);
+    // Hanya simpan ke database JIKA memang ada perubahan baru
+    if (changedForms.isNotEmpty) {
+      if (widget.isFirstTab) {
+        final customerForms = changedForms.whereType<CustomerSetForm>().toList();
+        await _presetRepo.saveCustomerForms(customerForms);
+      } else {
+        final itemForms = changedForms.whereType<ItemSetForm>().toList();
+        await _presetRepo.saveItemForms(itemForms);
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        _initialCount = _forms.length;
+      });
     }
 
     if (!mounted) return;
 
-    // <-- 3. Perbarui jumlah baseline dan refresh state agar _hasUnsavedChanges menjadi false
-    setState(() {
-      _initialCount = _forms.length;
-    });
-
+    // Tetap jalankan navigasi keluar meskipun tidak ada perubahan baru
     if (shouldExit) {
       Navigator.pop(context, true);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Perubahan berhasil disimpan')),
+        SnackBar(
+          content: Text(
+            changedForms.isNotEmpty
+                ? 'Perubahan berhasil disimpan'
+                : 'Tidak ada perubahan baru',
+          ),
+        ),
       );
     }
   }
