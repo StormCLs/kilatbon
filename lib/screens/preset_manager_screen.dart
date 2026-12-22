@@ -249,6 +249,7 @@ class _PresetManagerScreenState extends State<PresetManagerScreen> {
                   title: item.name, 
                   subtitle: item.address,
                   date: DateFormat('dd MMM yyyy').format(item.createdAt),
+                  isFavorite: item.isFavorite,
                   onDelete: () => _confirmAndDeleteOrder(item)
                 ))
               ),
@@ -260,6 +261,7 @@ class _PresetManagerScreenState extends State<PresetManagerScreen> {
                   title: item.name,
                   subtitle: RupiahFormatter.format(item.defaultPrice),
                   date: DateFormat('dd MMM yyyy').format(item.createdAt),
+                  isFavorite: item.isFavorite,
                   onDelete: () => _confirmAndDeleteItem(item)
                 ))
               ),
@@ -285,6 +287,77 @@ class _PresetManagerScreenState extends State<PresetManagerScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  Card _buildPresetCard({
+    required BuildContext context,
+    required int? id,
+    required String title,
+    String? subtitle,
+    required String date,
+    bool isFavorite = false, // Tambahkan parameter ini
+    VoidCallback? onToggleFavorite, // Opsional jika ingin bisa diklik
+    required VoidCallback onDelete,
+  }) {
+    final isSelected = id != null && _selectedIds.contains(id);
+    return Card(
+      color: isSelected
+          ? Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.35)
+          : null,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onLongPress: () {
+          if (id == null) return;
+          setState(() => _isSelectionMode = true);
+          _toggleSelection(id);
+        },
+        onTap: (_isSelectionMode && id != null)
+            ? () => _toggleSelection(id)
+            : null,
+        child: Padding(
+          padding: const EdgeInsets.all(12.0),
+          child: Row(
+            children: [
+              if (_isSelectionMode) ...[
+                Checkbox(
+                  value: isSelected,
+                  onChanged: id == null
+                      ? null
+                      : (_) => _toggleSelection(id),
+                ),
+                const SizedBox(width: 4),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+                    if (subtitle != null) Text(subtitle),
+                    Text(date),
+                  ],
+                ),
+              ),
+              if (!_isSelectionMode) ...[
+                // Tombol/Indikator Favorit
+                IconButton(
+                  icon: Icon(
+                    isFavorite ? Icons.star_rounded : Icons.star_border_rounded,
+                    color: isFavorite ? Colors.amber : Colors.grey,
+                  ),
+                  tooltip: isFavorite ? 'Hapus dari favorit' : 'Jadikan favorit',
+                  onPressed: onToggleFavorite,
+                ),
+                IconButton(
+                  icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                  tooltip: 'Hapus preset',
+                  onPressed: onDelete,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -322,67 +395,6 @@ class _PresetManagerScreenState extends State<PresetManagerScreen> {
             ),
           ),
         )
-      ),
-    );
-  }
-
-  Card _buildPresetCard({
-    required BuildContext context,
-    required int? id,
-    required String title,
-    String? subtitle,
-    required String date,
-    required VoidCallback onDelete
-  }) {
-    final isSelected = id != null && _selectedIds.contains(id);
-    return Card(
-      color: isSelected
-          ? Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.35)
-          : null,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onLongPress: () {
-          if (id == null) return;
-          setState(() => _isSelectionMode = true);
-          _toggleSelection(id);
-        },
-        onTap: () {
-          if (_isSelectionMode && id != null) {
-            _toggleSelection(id);
-          }
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(12.0),
-          child: Row(
-            children: [
-              if (_isSelectionMode) ...[
-                Checkbox(
-                  value: isSelected,
-                  onChanged: id == null
-                      ? null
-                      : (_) => _toggleSelection(id),
-                ),
-                const SizedBox(width: 4),
-              ],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-                    if (subtitle != null) Text(subtitle),
-                    Text(date),
-                  ],
-                ),
-              ),
-              if (!_isSelectionMode)
-                IconButton(
-                  icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                  tooltip: 'Hapus preset',
-                  onPressed: onDelete,
-                ),
-            ],
-          ),
-        ),
       ),
     );
   }

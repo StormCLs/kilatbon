@@ -76,7 +76,6 @@ class PresetFormCard extends StatelessWidget {
 
 class _FavoriteToggleChip extends StatelessWidget {
   final ValueNotifier<bool> isFavoriteNotifier;
-
   const _FavoriteToggleChip({required this.isFavoriteNotifier});
 
   @override
@@ -84,7 +83,7 @@ class _FavoriteToggleChip extends StatelessWidget {
     return ValueListenableBuilder<bool>(
       valueListenable: isFavoriteNotifier,
       builder: (context, isFavorite, _) {
-        final activeColor = Colors.deepOrangeAccent;
+        final activeColor = Colors.amber.shade800; 
         const inactiveColor = Colors.grey;
 
         return Material(
@@ -96,7 +95,7 @@ class _FavoriteToggleChip extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
                 color: isFavorite
-                    ? const Color.fromARGB(36, 255, 110, 64)
+                    ? Colors.amber.withValues(alpha: 0.15)
                     : const Color.fromARGB(36, 158, 158, 158),
                 borderRadius: BorderRadius.circular(100),
                 border: Border.all(
@@ -108,13 +107,13 @@ class _FavoriteToggleChip extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    isFavorite ? Icons.favorite : Icons.favorite_border,
-                    color: isFavorite ? activeColor : inactiveColor,
+                    isFavorite ? Icons.star_rounded : Icons.star_border_rounded,
+                    color: isFavorite ? Colors.amber.shade700 : inactiveColor,
                     size: 20,
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    "Favorite",
+                    "Favorit", // Bisa disesuaikan Bahasa Indonesia agar seragam dengan tooltip
                     style: TextStyle(
                       fontWeight: FontWeight.w500,
                       color: isFavorite ? activeColor : inactiveColor,
