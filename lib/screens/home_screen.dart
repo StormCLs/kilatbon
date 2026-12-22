@@ -39,28 +39,30 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Expanded(child: Text("KilatBon")),
-            IconButton(
+        title: const Text("KilatBon"),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 8.0),
+            child: TextButton.icon(
               onPressed: () {
                 Navigator.push(
-                  context, 
-                  MaterialPageRoute(builder: (context) => PresetManagerScreen()),
+                  context,
+                  MaterialPageRoute(builder: (context) => const PresetManagerScreen()),
                 );
-              }, 
-              icon: Icon(Icons.more_vert)
-            )
-          ],
-        ),
+              },
+              icon: const Icon(Icons.bookmarks_outlined, size: 20),
+              label: const Text("Preset"),
+            ),
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () async {
-          Navigator.push(
+          await Navigator.push(
             context,
-            MaterialPageRoute(builder: (context) => OrderFormScreen()),
-          ).then((_) => _loadData());
+            MaterialPageRoute(builder: (context) => const OrderFormScreen()),
+          );
+          _loadData();
         },
         child: const Icon(Icons.add),
       ),
@@ -80,7 +82,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     return CustomScrollView(
       slivers: [
-        customerItemCard(),
+        _customerItemCard(),
         const SliverToBoxAdapter(
           child: SizedBox(height: 80), 
         ),
@@ -88,7 +90,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  SliverPadding customerItemCard() {
+  SliverPadding _customerItemCard() {
     return SliverPadding(
       padding: EdgeInsets.all(16.0),
       sliver: SliverList.builder(
@@ -176,7 +178,20 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                       IconButton(
-                        onPressed: () {
+                        onPressed: () async {
+                          await _orderRepo.deleteOrder(order.id!);
+                          _loadData();
+                        }, 
+                        icon: Icon(Icons.delete_sweep, color: Colors.redAccent),
+                      ),
+                      const SizedBox(width: 20,),
+                      IconButton(
+                        onPressed: () async {
+                          await Navigator.push(
+                            context, 
+                            MaterialPageRoute(builder: (context) => OrderFormScreen(orderId: order.id!))
+                          );
+                          _loadData();
                         }, 
                         icon: Icon(Icons.edit_note),
                       ),

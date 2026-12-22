@@ -17,6 +17,30 @@ class PresetRepository {
     return await db.insert('item_presets', map);
   }
 
+  Future<void> insertCustomerPresetAll(List<CustomerPreset> preset) async {
+    final db = await _dbHelper.database;
+
+    await db.transaction((txn) async {
+      for (final items in preset) {
+        final Map<String, dynamic> itemMap = items.toMap();
+        itemMap.remove('id');
+        await txn.insert('customer_presets', itemMap);
+      }
+    });
+  }
+
+  Future<void> insertItemPresetAll(List<ItemPreset> preset) async {
+    final db = await _dbHelper.database;
+
+    await db.transaction((txn) async {
+      for (final items in preset) {
+        final Map<String, dynamic> itemMap = items.toMap();
+        itemMap.remove('id');
+        await txn.insert('item_presets', itemMap);
+      }
+    });
+  }
+
   Future<List<CustomerPreset>> getAllCustomerPresets() async {
     final db = await _dbHelper.database;
     final List<Map<String, dynamic>> maps = await db.query(

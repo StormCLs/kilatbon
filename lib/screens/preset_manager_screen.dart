@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:kilatbon/data/preset_repository.dart';
 import 'package:kilatbon/models/customer_preset.dart';
 import 'package:kilatbon/models/item_preset.dart';
+import 'package:kilatbon/screens/preset_form_screen.dart';
+import 'package:kilatbon/utils/rupiah_formatter.dart';
 
 class PresetManagerScreen extends StatefulWidget{
   const PresetManagerScreen({super.key});
@@ -13,8 +16,8 @@ class PresetManagerScreen extends StatefulWidget{
 class _PresetManagerScreenState extends State<PresetManagerScreen> {
   final PresetRepository _presetRepo = PresetRepository();
   final PageController _pageController = PageController();
-  final List<CustomerSetForm> _customerForm = [];
-  final List<ItemSetForm> _itemForm = [];
+  List<CustomerPreset> _customerSet = [];
+  List<ItemPreset> _itemSet = [];
 
   bool _isFirstTab = true;
 
@@ -45,45 +48,10 @@ class _PresetManagerScreenState extends State<PresetManagerScreen> {
 
     if (!mounted) return;
 
-    for (final form in _customerForm) {
-      form.dispose();
-    }
-    for (final form in _itemForm) {
-      form.dispose();
-    }
-
     setState(() {
-      _customerForm
-        ..clear()
-        ..addAll(setCus.map((cus) => CustomerSetForm(initialPreset: cus)));
-
-      _itemForm
-        ..clear()
-        ..addAll(setItem.map((item) => ItemSetForm(initialPreset: item)));
+      _customerSet = setCus;
+      _itemSet = setItem;
     });
-  }
-
-  void _addNewItem() {setState(() => _itemForm.add(ItemSetForm()));}
-
-  void _handleRemoveItem(int index) {
-    setState(() {
-      _itemForm[index].dispose();
-      _itemForm.removeAt(index);
-    });
-  }
-
-  void _addNewCustomer() {setState(() => _customerForm.add(CustomerSetForm()));}
-
-  void _handleRemoveCustomer(int index) {
-    setState(() {
-      _customerForm[index].dispose();
-      _customerForm.removeAt(index);
-    });
-  }
-
-  bool get _isReady {
-    final hasFormAndNotEmpty = _customerForm.every((item) => item.hasAnyInput) && _customerForm.any((item) => item.hasAnyInput);
-    return hasFormAndNotEmpty;
   }
 
   @override
@@ -94,40 +62,14 @@ class _PresetManagerScreenState extends State<PresetManagerScreen> {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () {
-          if (_isFirstTab) {
-            _addNewCustomer();
-          } else {
-            _addNewItem();
-          }
+          Navigator.push(
+            context, 
+            MaterialPageRoute(builder: (context) => PresetFormScreen(isFirstTab: _isFirstTab))
+          );
+          setState(() {
+            _loadData();
+          });
         },
-      ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: ListenableBuilder(
-            listenable: Listenable.merge([
-              for (final item in _customerForm) item.listenable,
-            ]),
-            builder: (context, _) {
-              return Row(
-                children: [
-                  FilledButton(
-                    onPressed: _isReady
-                        ? () async {
-                            if (context.mounted) Navigator.of(context).pop();
-                          }
-                        : null,
-                    child: const Text('Simpan dan keluar'),
-                  ),
-                  FilledButton(
-                    onPressed: _isReady ? () {} : null,
-                    child: const Text('Simpan dan lihat'),
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
       ),
       body: SafeArea(
         child: NestedScrollView(
@@ -178,8 +120,8 @@ class _PresetManagerScreenState extends State<PresetManagerScreen> {
               });
             },
             children: [
-              _listTabCustomer(),
-              _buildListTab('Lunas'),
+              _listTabCustomerSet(),
+              _listTabItemSet(),
             ],
           ),
         ),
@@ -187,117 +129,80 @@ class _PresetManagerScreenState extends State<PresetManagerScreen> {
     );
   }
 
-  CustomScrollView _listTabCustomer() {
+  CustomScrollView _listTabCustomerSet() {
     return CustomScrollView(
-      key: PageStorageKey("Lunas"),
       slivers: [
         SliverPadding(
           padding: const EdgeInsets.all(16),
-          sliver: SliverList.builder(
-            itemCount: _customerForm.length,
+          sliver: SliverList.separated(
+            itemCount: _customerSet.length,
+            separatorBuilder: (BuildContext context, int index) => const SizedBox(height: 10,),
             itemBuilder: (context, index) {
-              final item = _customerForm[index];
+              final item = _customerSet[index];
               return Card(
-                margin: const EdgeInsets.only(bottom: 12),
                 child: Padding(
-                  padding: const EdgeInsets.all(12.0),
+                  padding: EdgeInsets.all(12.0),
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          Expanded(
-                            child: TextField(
-                              controller: item.nameController,
-                            ),
-                          ),
-                          const SizedBox(width: 20.0,),
-                          IconButton(
-                            icon: const Icon(Icons.delete_sweep, color: Colors.redAccent),
-                            onPressed: () => _handleRemoveCustomer(index),
-                          ),
-                        ],
-                      ),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: item.addressController,
-                            ),
-                          ),
-                          const SizedBox(width: 20.0,),
-                          Material(
-                            color: Colors.transparent, // Wajib agar efek ripple InkWell terlihat
-                            child: InkWell(
-
-                              borderRadius: BorderRadius.circular(100), // Membulatkan sudut efek sentuhan
-                              onTap: () async {
-                                setState(() {item.isFavorite = !item.isFavorite;});
-                              },
-                              child: Ink(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: item.isFavorite ? const Color.fromARGB(20, 76, 175, 79) : const Color.fromARGB(20, 255, 193, 7),
-                                  borderRadius: BorderRadius.circular(100),
-                                  border: Border.all(
-                                    color: item.isFavorite ? Colors.green : const Color.fromARGB(255, 187, 132, 4),
-                                    width: 1.5,
-                                  )
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min, // Lebar pas sesuai isi
-                                  children: [
-                                    Icon(
-                                      item.isFavorite ? Icons.favorite : Icons.favorite_border,
-                                      color: item.isFavorite ? Colors.green : const Color.fromARGB(255, 187, 132, 4),
-                                      size: 22,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      "Favorite",
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w500,
-                                        color: item.isFavorite ? Colors.green.shade700 : const Color.fromARGB(255, 187, 132, 4),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(item.name),
+                              if (item.address != null) Text(item.address!),
+                              Text(DateFormat('dd MMM yyyy').format(item.createdAt))
+                            ],
+                          )
                         ],
                       )
                     ],
                   ),
                 ),
               );
-            },
+            }
           )
         )
       ],
     );
   }
 
-  // Contoh isi daftar di tiap tab (bisa diganti SliverList.builder Anda)
-  Widget _buildListTab(String label) {
+  CustomScrollView _listTabItemSet() {
     return CustomScrollView(
-      // Key ini penting agar posisi scroll tiap tab tersimpan rapi
-      key: PageStorageKey<String>(label),
       slivers: [
         SliverPadding(
           padding: const EdgeInsets.all(16),
-          sliver: SliverList.builder(
-            itemCount: 25,
+          sliver: SliverList.separated(
+            itemCount: _itemSet.length,
+            separatorBuilder: (BuildContext context, int index) => const SizedBox(height: 10,),
             itemBuilder: (context, index) {
+              final item = _itemSet[index];
               return Card(
-                margin: const EdgeInsets.only(bottom: 10),
-                child: ListTile(
-                  title: Text('Item $label #${index + 1}'),
-                  subtitle: const Text('Geser layar ke kanan/kiri untuk pindah tab'),
+                child: Padding(
+                  padding: EdgeInsets.all(12.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(item.name),
+                              Text(RupiahFormatter.format(item.defaultPrice)),
+                              Text(DateFormat('dd MMM yyyy').format(item.createdAt))
+                            ],
+                          )
+                        ],
+                      )
+                    ],
+                  ),
                 ),
               );
-            },
-          ),
-        ),
+            }
+          )
+        )
       ],
     );
   }
@@ -356,137 +261,5 @@ class _StickyTabBarDelegate extends SliverPersistentHeaderDelegate {
   @override
   bool shouldRebuild(covariant _StickyTabBarDelegate oldDelegate) {
     return true;
-  }
-}
-
-class CustomerSetForm {
-  final CustomerPreset? initialPreset;
-  final nameController = TextEditingController();
-  final addressController = TextEditingController();
-  bool isFavorite = false;
-
-  late final Listenable listenable = Listenable.merge([
-    nameController,
-    addressController,
-  ]);
-
-  CustomerSetForm({this.initialPreset}) {
-    nameController.text = initialPreset?.name ?? '';
-    addressController.text = initialPreset?.address ?? '';
-    isFavorite = initialPreset?.isFavorite ?? false;
-  }
-
-  bool get hasChanged {
-    if (initialPreset == null) {
-      return nameController.text.trim().isNotEmpty || addressController.text.trim().isNotEmpty || isFavorite;
-    }
-
-    final nameChanged = nameController.text.trim() != initialPreset!.name;
-    final addressChanged = addressController.text.trim() != initialPreset!.address;
-    final favoriteChanged = isFavorite != (initialPreset!.isFavorite ? true : false);
-
-    return nameChanged || addressChanged || favoriteChanged;
-  }
-
-  bool get hasAnyInput {
-    final hasName = nameController.text.trim().isNotEmpty;
-
-    return hasName;
-  }
-
-  void dispose() {
-    nameController.dispose();
-    addressController.dispose();
-  }
-}
-
-class ItemSetForm {
-  final ItemPreset? initialPreset;
-  final nameController = TextEditingController();
-  final priceController = TextEditingController();
-  bool isFavorite = false;
-
-  late final Listenable listenable = Listenable.merge([
-    nameController,
-    priceController
-  ]);
-
-  ItemSetForm({this.initialPreset}) {
-    nameController.text = initialPreset?.name ?? '';
-    priceController.text = initialPreset != null 
-        ? initialPreset!.defaultPrice.toString()
-        : '';
-    isFavorite = initialPreset?.isFavorite ?? false;
-  }
-
-  int get parsedPrice {
-    final clean = priceController.text.replaceAll(RegExp(r'[^0-9]'), '');
-    return int.tryParse(clean) ?? 0;
-  }
-
-  bool get hasChange {
-    if (initialPreset == null) {
-      return nameController.text.trim().isNotEmpty || parsedPrice > 0 || isFavorite;
-    }
-
-    final nameChanged = nameController.text.trim() != initialPreset!.name;
-    final priceChanged = parsedPrice != initialPreset!.defaultPrice;
-    final favoriteChanged = isFavorite != (initialPreset!.isFavorite ? true : false);
-
-    return nameChanged || priceChanged || favoriteChanged;
-  }
-
-  bool get hasAnyInput {
-    final hasName = nameController.text.trim().isNotEmpty;
-    final hasPrice = parsedPrice > 0;
-
-    return hasName && hasPrice;
-  }
-
-  void dispose() {
-    nameController.dispose();
-    priceController.dispose();
-  }
-}
-
-Future<void> saveCustomerPreset(List<CustomerSetForm> customers) async {
-  final PresetRepository presetRepo = PresetRepository();
-  final List<CustomerPreset> customerSet = [];
-
-  for (final input in customers) {
-    final String name = input.nameController.text.trim();
-    final String? address = input.addressController.text.trim().isEmpty
-      ? null
-      : input.addressController.text.trim();
-    final bool favorite = input.isFavorite;
-
-    customerSet.add(
-      CustomerPreset(
-        name: name,
-        address: address,
-        isFavorite: favorite,
-        createdAt: DateTime.now()
-      )
-    );
-  }
-}
-
-Future<void> saveItemPreset(List<ItemSetForm> items) async {
-  final PresetRepository presetRepo = PresetRepository();
-  final List<ItemPreset> itemSet = [];
-
-  for (final input in items) {
-    final String name = input.nameController.text.trim();
-    final int price = int.tryParse(input.priceController.text) ?? 1;
-    final bool favorite = input.isFavorite;
-
-    itemSet.add(
-      ItemPreset(
-        name: name,
-        defaultPrice: price,
-        isFavorite: favorite,
-        createdAt: DateTime.now()
-      )
-    );
   }
 }
