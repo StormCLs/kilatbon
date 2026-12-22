@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:gal/gal.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -30,7 +31,7 @@ Future<Uint8List?> captureWidgetToPng(GlobalKey globalKey) async {
   }
 }
 
-Future<void> exportToImage(
+Future<bool> exportToImage(
   BuildContext context,
   GlobalKey globalKey,
 ) async {
@@ -43,39 +44,63 @@ Future<void> exportToImage(
           const SnackBar(content: Text('Gagal mengambil gambar widget.')),
         );
       }
-      return;
+      return false;
     }
 
-    const String dirPath = '/storage/emulated/0/Pictures/pinstruk'; // Release HP
-    // const String dirPath = '/home/rudy/Documents'; // Test Linux
-    
-    final Directory directory = Directory(dirPath);
+    final String fileName = 'struk_${DateTime.now().millisecondsSinceEpoch}';
 
-    if (!await directory.exists()) {
-      await directory.create(recursive: true);
+    if (Platform.isAndroid || Platform.isIOS) {
+      // Langsung masuk ke Galeri HP dalam album "PinStruk"
+      await Gal.putImageBytes(
+        pngBytes,
+        name: fileName,
+        album: 'KilatBon',
+      );
+
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Nota tersimpan ke Galeri (Album PinStruk)')),
+        );
+      }
+    } else {
+      // Fallback aman saat dijalankan di Linux desktop
+      final Directory baseDir = await getApplicationDocumentsDirectory();
+      final String dirPath = p.join(baseDir.path, 'kilatbon');
+      final Directory directory = Directory(dirPath);
+
+      if (!await directory.exists()) {
+        await directory.create(recursive: true);
+      }
+
+      final String filePath = p.join(dirPath, '$fileName.png');
+      await File(filePath).writeAsBytes(pngBytes);
+
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gambar disimpan di: $filePath')),
+        );
+      }
     }
 
-    final String fileName = 'flutter_export_${DateTime.now().millisecondsSinceEpoch}.png';
-    final String filePath = p.join(dirPath, fileName);
-    
-    final File file = File(filePath);
-    await file.writeAsBytes(pngBytes);
-
+    return true;
+  } on GalException catch (e) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gambar disimpan di: $filePath')),
+        SnackBar(content: Text('Gagal menyimpan ke Galeri: ${e.type.message}')),
       );
     }
+    return false;
   } catch (e) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Gagal menyimpan gambar: $e')),
       );
     }
+    return false;
   }
 }
 
-Future<void> shareImage(
+Future<bool> shareImage(
   BuildContext context,
   GlobalKey globalKey,
   String customerName
@@ -89,7 +114,7 @@ Future<void> shareImage(
           const SnackBar(content: Text('Gagal mengambil gambar widget.')),
         );
       }
-      return;
+      return false;
     }
 
     final directory = await getTemporaryDirectory();
@@ -108,7 +133,8 @@ Future<void> shareImage(
         files: [xFile],
       );
 
-      await SharePlus.instance.share(params);
+      final result = await SharePlus.instance.share(params);
+      return result.status == ShareResultStatus.success;
       
     } else {
       if (context.mounted) {
@@ -116,6 +142,7 @@ Future<void> shareImage(
           const SnackBar(content: Text("Gagal menyiapkan file gambar")),
         );
       }
+      return false;
     }
   } catch (e) {
     debugPrint("Error saat share gambar: $e");
@@ -124,5 +151,6 @@ Future<void> shareImage(
         SnackBar(content: Text('Terjadi kesalahan: $e')),
       );
     }
+    return false;
   }
 }

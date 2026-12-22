@@ -105,7 +105,7 @@ class _PresetManagerScreenState extends State<PresetManagerScreen> {
     _loadData();
   }
 
-  Future<void> _confirmAndDeleteCustomer(CustomerPreset item) async {
+  Future<void> _confirmAndDeleteOrder(CustomerPreset item) async {
     if (item.id == null) return;
 
     final confirm = await showDialog<bool>(
@@ -249,7 +249,7 @@ class _PresetManagerScreenState extends State<PresetManagerScreen> {
                   title: item.name, 
                   subtitle: item.address,
                   date: DateFormat('dd MMM yyyy').format(item.createdAt),
-                  onDelete: () => _confirmAndDeleteCustomer(item)
+                  onDelete: () => _confirmAndDeleteOrder(item)
                 ))
               ),
               _buildPresetList(

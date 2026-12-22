@@ -7,7 +7,6 @@ import 'package:kilatbon/models/item_preset.dart';
 import 'package:kilatbon/models/order_form_draft.dart';
 import 'package:kilatbon/models/order_item.dart';
 import 'package:kilatbon/screens/preset_picker_screen.dart';
-import 'package:kilatbon/screens/receipt_screen.dart';
 import 'package:kilatbon/utils/rupiah_formatter.dart';
 import 'package:kilatbon/widgets/customer_header_delegate.dart';
 import 'package:kilatbon/widgets/order_item_cards.dart';
@@ -36,7 +35,7 @@ class _OrderFormScreenState extends State<OrderFormScreen> {
   final List<CustomItemDraft> _customItemDraft = [];
   final List<UnitItemDraft> _unitItemDraft = [];
 
-  List<CustomerPreset> _customerPresets = [];
+  List<CustomerPreset> _customerPresetsForPicker = [];
   List<ItemPreset> _itemPresets = [];
 
   CustomerOrder? _existingOrder;
@@ -159,7 +158,7 @@ class _OrderFormScreenState extends State<OrderFormScreen> {
     if (!mounted) return;
 
     setState(() {
-      _customerPresets = customerData;
+      _customerPresetsForPicker = customerData;
       _itemPresets = itemData;
 
       if (fetchedOrder != null) {
@@ -233,25 +232,44 @@ class _OrderFormScreenState extends State<OrderFormScreen> {
     });
   }
 
+  bool _isSaving = false;
+  bool _hasSavedChanges = false;
+
   Future<void> _handleSave({required bool openReceipt}) async {
-    final savedOrderId = await _orderRepo.saveOrderFromDraft(
-      customer: _customerFormDraft,
-      customItems: _customItemDraft,
-      unitItems: _unitItemDraft,
-      existingOrder: _existingOrder,
-    );
+    if (_isSaving) return;
 
-    if (!mounted) return;
-
-    if (openReceipt) {
-      await Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => ReceiptScreen(id: savedOrderId),
-        ),
+    setState(() => _isSaving = true);
+    try {
+      final savedOrderId = await _orderRepo.saveOrderFromDraft(
+        customer: _customerFormDraft,
+        customItems: _customItemDraft,
+        unitItems: _unitItemDraft,
+        existingOrder: _existingOrder,
       );
-    } else {
-      Navigator.of(context).pop(true);
+
+      final refreshedOrder = await _orderRepo.getOrderById(savedOrderId);
+      if (!mounted) return;
+
+      setState(() {
+        if (refreshedOrder != null) {
+          _existingOrder = refreshedOrder;
+        }
+        _hasSavedChanges = true;
+      });
+
+      if (openReceipt) {
+        Navigator.of(context).pop(
+          OrderFormResult(saved: true, openReceiptId: savedOrderId),
+        );
+      } else {
+        Navigator.of(context).pop(
+          const OrderFormResult(saved: true),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
     }
   }
 
@@ -321,13 +339,13 @@ class _OrderFormScreenState extends State<OrderFormScreen> {
       ]),
       builder: (context, child) {
         return PopScope(
-          canPop: !_hasUnsavedChanges,
+          canPop: !_hasUnsavedChanges || _hasSavedChanges,
           onPopInvokedWithResult: (bool didPop, dynamic result) async {
             if (didPop) return;
-        
+
             final shouldDiscard = await _showDiscardDialog();
             if (shouldDiscard && context.mounted) {
-              Navigator.of(context).pop();
+              Navigator.of(context).pop(OrderFormResult(saved: _hasSavedChanges));
             }
           },
           child: child!,
@@ -345,8 +363,8 @@ class _OrderFormScreenState extends State<OrderFormScreen> {
         offset: const Offset(0, -160), // Mengatur posisi menu agar muncul rapi di atas tombol
         onSelected: _scrollToKey,
         itemBuilder: (context) => [
-          _buildJumpMenuItem(_section1Key, Icons.playlist_add, 'Tombol List 1'),
-          _buildJumpMenuItem(_section2Key, Icons.playlist_add, 'Tombol List 2'),
+          _buildJumpMenuItem(_section1Key, Icons.playlist_add, 'Preset item'),
+          _buildJumpMenuItem(_section2Key, Icons.playlist_add, 'Item manual'),
           _buildJumpMenuItem(_bottomKey, Icons.vertical_align_bottom, 'Paling Bawah'),
         ],
         child: Material(
@@ -371,7 +389,7 @@ class _OrderFormScreenState extends State<OrderFormScreen> {
         slivers: [
           SliverPersistentHeader(
             pinned: true,
-            delegate: CustomerHeaderDelegate(_customerFormDraft, customerPresets: _customerPresets),
+            delegate: CustomerHeaderDelegate(_customerFormDraft, customerPresets: _customerPresetsForPicker),
           ),
           _buildPresetSelectorSliver(),
           if (_unitItemDraft.isNotEmpty)
@@ -560,18 +578,20 @@ class _OrderFormScreenState extends State<OrderFormScreen> {
             for (final item in _unitItemDraft) item.listenable,
           ]),
           builder: (context, _) {
+            final canSubmit = _isReady && !_isSaving;
+
             return Row(
               children: [
                 Expanded(
                   child: FilledButton(
-                    onPressed: _isReady ? () => _handleSave(openReceipt: false) : null,
+                    onPressed: canSubmit ? () => _handleSave(openReceipt: false) : null,
                     child: const Text('Simpan dan keluar'),
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: FilledButton(
-                    onPressed: _isReady ? () => _handleSave(openReceipt: true) : null,
+                    onPressed: canSubmit ? () => _handleSave(openReceipt: true) : null,
                     child: const Text('Simpan dan lihat'),
                   ),
                 ),
@@ -635,4 +655,14 @@ class _PresetQuickChip extends StatelessWidget {
       ),
     );
   }
+}
+
+class OrderFormResult {
+  final bool saved;
+  final int? openReceiptId;
+
+  const OrderFormResult({
+    required this.saved,
+    this.openReceiptId,
+  });
 }

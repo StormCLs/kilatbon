@@ -35,14 +35,14 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  Future<void> _confirmAndDeleteCustomer(CustomerOrder item) async {
+  Future<void> _confirmAndDeleteOrder(CustomerOrder item) async {
     if (item.id == null) return;
 
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Hapus Pelanggan'),
-        content: Text('Yakin ingin menghapus preset "${item.customerName}"?'),
+        title: const Text('Hapus Pesanan'),
+        content: Text('Yakin ingin menghapus pesanan "${item.customerName}"?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -62,9 +62,40 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
       _loadData();
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Preset "${item.customerName}" dihapus')),
+        SnackBar(content: Text('Pesanan "${item.customerName}" dihapus')),
       );
     }
+  }
+
+  Future<void> _openOrderForm({int? orderId}) async {
+    final result = await Navigator.push<OrderFormResult>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => OrderFormScreen(orderId: orderId),
+      ),
+    );
+
+    if (!mounted || result == null) return;
+
+    if (result.openReceiptId != null) {
+      await _openReceipt(result.openReceiptId!);
+      return;
+    }
+
+    if (result.saved) {
+      await _loadData();
+    }
+  }
+
+  Future<void> _openReceipt(int orderId) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ReceiptScreen(id: orderId),
+      ),
+    );
+    if (!mounted) return;
+    await _loadData();
   }
 
   @override
@@ -89,13 +120,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () async {
-          await Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const OrderFormScreen()),
-          );
-          _loadData();
-        },
+        onPressed: () => _openOrderForm(),
         child: const Icon(Icons.add),
       ),
       body: SafeArea(
@@ -146,7 +171,7 @@ class _HomeScreenState extends State<HomeScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                _toggleFavoriteButton(order),
+                _buildPaidStatusChip(order),
                 _buildExportBadge(order.isExported),
               ],
             ),
@@ -184,33 +209,22 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 IconButton(
                   onPressed: () async {
-                    _confirmAndDeleteCustomer(order);
+                    await _confirmAndDeleteOrder(order);
                   }, 
                   icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
                   tooltip: "Hapus pesanan",
                 ),
                 const SizedBox(width: 15,),
                 IconButton(
-                  onPressed: () async {
-                    await Navigator.push(
-                      context, 
-                      MaterialPageRoute(builder: (context) => OrderFormScreen(orderId: order.id!))
-                    );
-                    _loadData();
-                  }, 
+                  onPressed: () => _openOrderForm(orderId: order.id!),
                   icon: Icon(Icons.edit_note),
                   tooltip: "Edit pesanan",
                 ),
                 const SizedBox(width: 15,),
                 IconButton(
-                  onPressed: () {
-                    Navigator.push(
-                      context, 
-                      MaterialPageRoute(builder: (context) => ReceiptScreen(id: order.id!))
-                    );
-                  }, 
+                  onPressed: () => _openReceipt(order.id!),
                   icon: Icon(Icons.chevron_right),
-                  tooltip: "Cetak pesanan",
+                  tooltip: "Lihat struk",
                 ),
               ],
             ),
@@ -220,7 +234,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Material _toggleFavoriteButton(CustomerOrder order) {
+  Material _buildPaidStatusChip(CustomerOrder order) {
     return Material(
       color: Colors.transparent,
       child: InkWell(

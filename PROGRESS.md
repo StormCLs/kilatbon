@@ -1,8 +1,8 @@
 # PROGRESS.md — KilatBon MVP
 
 ## Status Saat Ini
-- **Fase aktif**: Langkah 1–3 selesai -> Langkah 4 (helper Rupiah & tanggal di `lib/utils/`) berikutnya.
-- **Verifikasi terakhir (18 Des 2026)**: `flutter analyze` bersih (`No issues found!`), `flutter test` lulus (19/19; `test/database_test.dart` 12/12).
+- **Fase aktif**: Langkah 1–6 selesai (MVP UI & ekspor struk), sedang rapikan detail sebelum merge `feat/step-6`.
+- **Verifikasi terakhir (22 Des 2026)**: `flutter analyze` bersih (`No issues found!`), `flutter test` lulus (21/21); sudah diuji lancar di perangkat Android fisik.
 
 ## Keputusan Desain yang Sudah Disepakati
 1. **Database**: SQLite (`sqflite` + `path`; `sqflite_common_ffi` di `dev_dependencies` untuk unit test).
@@ -36,6 +36,8 @@
 - **2026-12-18 — `getOrdersByDateOrNotPaid()` untuk daftar pesanan saja**: query hanya tabel `orders` (pesanan hari ini atau belum lunas) tanpa memuat `order_items`, karena dipakai untuk tampilan list. Untuk detail/edit pesanan, `getOrderById()` memuat `order_items` lalu menggabungkannya via `CustomerOrder.fromMap(..., items: ...)`.
 - **2026-12-18 — `updateOrder()` mereset `is_exported` ke `0`**: setelah pesanan diedit, struk dianggap perlu diekspor ulang. Perilaku ini sudah diuji di `test/database_test.dart`.
 - **2026-12-18 — `test/database_test.dart` selesai**: 12 test unik memakai `sqflite_common_ffi` untuk CRUD preset, insert order + banyak item, cascade delete, export/paid status, `updateOrder`, filter list, dan delete preset. Duplikat test dibuang agar tiap kasus unik.
+- **2026-12-22 — Ekspor struk via `gal` & status `is_exported` yang akurat**: simpan PNG langsung ke Galeri (Album `PinStruk`) memakai `gal` (tanpa hardcode path Android), share tetap lewat `share_plus`. `exportToImage`/`shareImage` mengembalikan `Future<bool>`; `ReceiptScreen` hanya memanggil `markOrderAsExported` saat aksi berhasil, dan `HomeScreen` reload setelah kembali dari layar struk. Alasan: menghindari badge "Terekspor" palsu saat user batal/gagal export serta path `/storage/emulated/0/...` yang rapuh di scoped storage.
+- **2026-12-22 — Ganti `applicationId` ke `com.stormcl.kilatbon`**: disengaja oleh pemilik proyek (migrasi dari `com.example.kilatbon`); data development lama tidak dibawa pindah.
 
 ## Catatan Teknis
 - Karena `DatabaseHelper` masih `version: 1` dan belum ada migrasi, perubahan skema saat development membutuhkan uninstall/clear data app sebelum uji di Android.

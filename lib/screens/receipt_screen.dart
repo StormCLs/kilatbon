@@ -23,8 +23,10 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
   CustomerOrder? _order;
   bool _isLoading = true;
 
-  Future<void> _handleExportAction(Future<void> Function() action) async {
-    await action();
+  Future<void> _handleExportAction(Future<bool> Function() action) async {
+    final success = await action();
+    if (!success || !mounted) return;
+
     await _orderRepo.markOrderAsExported(widget.id);
     if (mounted) {
       _loadData();
@@ -68,7 +70,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('data'),
+        title: Text("Struk ${_order!.receiptNumber}"),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -96,11 +98,11 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
   void _showExportSheet(CustomerOrder order) {
     ExportOptionsSheet.show(
       context,
-      title: "Simpan Gambar",
+      title: "Ekspor Struk",
       options: [
         ExportOption(
           icon: Icons.save_alt,
-          title: 'Simpan ke Internal',
+          title: 'Nota tersimpan ke Galeri (Album PinStruk)',
           onTap: () => _handleExportAction(
             () => exportToImage(context, _globalKey),
           ),

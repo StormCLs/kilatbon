@@ -1,4 +1,4 @@
-package com.example.kilatbon
+package com.stormcl.kilatbon
 
 import io.flutter.embedding.android.FlutterActivity
 
