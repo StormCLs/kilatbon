@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "205245176885",
+    "project_id": "kilatbon",
+    "storage_bucket": "kilatbon.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:205245176885:android:3409f3281e545d821d257c",
+        "android_client_info": {
+          "package_name": "com.stormcl.kilatbon"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBZ4jiz7G-6uyi8W74rIZDsgCbYh31DnSQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -277,31 +277,40 @@ class _OrderFormScreenState extends State<OrderFormScreen> {
   // 6. UI HELPERS & BUILDERS
   // ===========================================================================
   Future<void> _scrollToKey(GlobalKey targetKey) async {
-    if (targetKey.currentContext != null) {
+    // 1. Lepas fokus agar EditableText tidak berebut posisi scroll dengan keyboard
+    FocusManager.instance.primaryFocus?.unfocus();
+
+    // Tunggu sebentar agar perubahan viewInsets mulai diterapkan
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    if (!mounted) return;
+
+    final targetContext = targetKey.currentContext;
+    if (targetContext != null) {
       await Scrollable.ensureVisible(
-        targetKey.currentContext!,
-        duration: const Duration(milliseconds: 400),
+        targetContext,
+        duration: const Duration(milliseconds: 350),
         curve: Curves.easeInOut,
-        alignment: 0.2,
+        alignment: 0.15,
       );
       return;
     }
 
+    // 2. Fallback jika sliver belum ter-build (misalnya _bottomKey)
     if (_scrollController.hasClients) {
+      final pos = _scrollController.position;
       await _scrollController.animateTo(
-        _scrollController.position.maxScrollExtent,
+        pos.maxScrollExtent,
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeOut,
       );
 
-      if (targetKey.currentContext != null && mounted) {
-        await Scrollable.ensureVisible(
-          targetKey.currentContext!,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeInOut,
-          alignment: 0.2,
-        );
-      }
+      if (!mounted || targetKey.currentContext == null) return;
+      await Scrollable.ensureVisible(
+        targetKey.currentContext!,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeInOut,
+        alignment: 0.15,
+      );
     }
   }
 
