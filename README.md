@@ -11,7 +11,6 @@ Aplikasi pencatat transaksi dan struk UMKM berbasis Flutter (Android), **offline
 | --- | --- |
 | Nama Aplikasi | KilatBon |
 | Identitas | `Umar Fariz Ali — 25040003 — Peran All` |
-| Kelas / Mata Kuliah | `[KELAS / MATA KULIAH]` |
 | Tahun | `2026` |
 | Kontak Tim | `umarfarizali@gmail.com / stormcl2007ali@gmail.com` |
 
